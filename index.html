@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#10151d" />
+  <meta name="description" content="МИР ДРОНОВ — виртуальная инженерная лаборатория FPV." />
+  <title>МИР ДРОНОВ — Лаборатория</title>
+</head>
+<body>
+  <div id="app">
+    <header class="topbar">
+      <a class="brand" href="#" aria-label="МИР ДРОНОВ">
+        <span class="brand-mark">МД</span>
+        <span><b>МИР ДРОНОВ</b><small>ИНЖЕНЕРНАЯ ЛАБОРАТОРИЯ</small></span>
+      </a>
+      <div class="top-actions"><span class="save-state" id="saveState">НОВАЯ СБОРКА</span><button class="icon-btn" id="resetBtn" title="Сбросить сборку">↺</button></div>
+    </header>
+    <main>
+      <section class="workshop">
+        <div class="scene-heading"><div><span class="eyebrow">АНГАР / РАБОЧЕЕ МЕСТО 01</span><h1>Собери свой дрон</h1></div><span class="live-dot">3D LAB</span></div>
+        <div class="viewport-wrap">
+          <div id="viewport" aria-label="Интерактивная 3D-модель FPV-дрона"></div>
+          <div class="scene-hint">ПОВОРАЧИВАЙ · ПРИБЛИЖАЙ · ИССЛЕДУЙ</div>
+          <div class="scene-tag" id="sceneTag">РАМА 200 КЛАССА</div>
+        </div>
+        <div class="quick-stats">
+          <div><small>МАССА</small><b id="massValue">—</b></div>
+          <div><small>ПИТАНИЕ</small><b id="batteryValue">НЕ ВЫБРАНО</b></div>
+          <div><small>КОМПЛЕКТНОСТЬ</small><b id="completionValue">1 / 7</b></div>
+        </div>
+      </section>
+      <section class="builder">
+        <div class="section-title"><div><span class="eyebrow">КОНСТРУКТОР</span><h2>Комплектующие</h2></div><span class="step-label">ШАГ 01—07</span></div>
+        <div class="parts-grid" id="partsGrid"></div>
+        <div class="detail-panel" id="detailPanel">
+          <div class="detail-top"><span class="eyebrow">ВЫБРАННЫЙ КОМПОНЕНТ</span><span class="status-pill" id="partStatus">НЕ УСТАНОВЛЕН</span></div>
+          <h3 id="partName">Выбери комплектующую</h3>
+          <p id="partDescription">Нажми на карточку, чтобы изучить деталь и установить её на свой аппарат.</p>
+          <div class="specs" id="partSpecs"></div>
+          <button class="primary-btn" id="installBtn" disabled>Установить компонент</button>
+        </div>
+        <div class="build-summary">
+          <div><span class="eyebrow">ТВОЙ ПРОЕКТ</span><h2>Паспорт сборки</h2></div>
+          <div class="summary-row"><span>Класс аппарата</span><b>FPV 200</b></div>
+          <div class="summary-row"><span>Установлено компонентов</span><b id="installedCount">1 из 7</b></div>
+          <div class="summary-row"><span>Расчётная масса</span><b id="summaryMass">—</b></div>
+          <button class="secondary-btn" id="saveBtn">Сохранить сборку на устройстве</button>
+          <p class="fineprint">Прототип лаборатории 0.1. Параметры демонстрационные и пока не предназначены для реального расчёта лётной конфигурации.</p>
+        </div>
+      </section>
+    </main>
+    <footer>МИР ДРОНОВ <span>СОБЕРИ · ИСПЫТАЙ · ЛЕТИ</span></footer>
+  </div>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
