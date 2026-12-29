@@ -36,16 +36,8 @@ const INFO={
  'BZ+':['Плюс зуммера','5 В','питание зуммера','—','«+» зуммера'],'BZ-':['Минус зуммера (управляется FC)','коммутируется','управление','—','«−» зуммера'],
 };
 for(let i=5;i<9;i++)INFO['M'+i]=['Сигнал мотора '+i,'логика 3,3 В','управление мотором','—','для восьмимоторных аппаратов'];
-for(const corner of ['LED_TL','LED_TR','LED_BL','LED_BR']){
- INFO[corner+'_G']=['Контакт LED G','0 В','общая земля','—','GND адресной LED-ленты'];
- INFO[corner+'_5V']=['Контакт LED 5V','5 В','питание','—','питание адресной LED-ленты; проверь допустимый ток'];
- INFO[corner+'_DIN']=['Контакт LED DIN','цифровой сигнал','управление адресной LED-лентой','LED','сигнальный вход ленты; соблюдай направление DIN'];
-}
-for(const corner of ['LED_TL','LED_TR','LED_BL','LED_BR']){
- INFO[corner+'_G']=['Земля LED-разъёма','0 В','GND','—','GND адресной светодиодной ленты'];
- INFO[corner+'_5V']=['Питание LED-разъёма','5 В','питание','—','5V ленты; проверь суммарный ток и допустимую нагрузку FC'];
- INFO[corner+'_DIN']=['Сигнальный вход LED-разъёма','логика 5 В / совместимый сигнал','цифровой адресный LED','LED','DIN адресной ленты; направление сигнала — от FC к ленте'];
-}
+for(const [n,where] of [['1','задний правый'],['2','передний правый'],['3','задний левый'],['4','передний левый']])
+ INFO['D'+n]=['Сигнал LED на луч ('+where+' угол)','логика','адресный LED (WS2812)','—','DIN ленты на луче. D1–D4 соединены параллельно и светят одинаково'];
 const canvas=document.getElementById('c'),card=document.getElementById('card'),tabs=document.getElementById('tabs');
 const renderer=new THREE.WebGLRenderer({canvas,antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.shadowMap.enabled=true;
 const scene=new THREE.Scene();scene.background=new THREE.Color('#0d1114');
@@ -137,29 +129,17 @@ for(const s of [-1,1])wire([[s*.1,.1,EZ+1.95],[s*.38,.04,EZ+1.62]],'#b8bcc0',.02
 for(const pad of PADS){const [a,b]=P(pad.x,pad.y),m=mesh(new THREE.BoxGeometry(.14,.03,.24),gold.clone(),a,.015,b);m.userData={id:'fc.'+pad.n+pad.x,n:pad.n};hit.push(m);
  const below=pad.y===176||pad.y===515?-19:19;label(pad.n,pad.x,pad.y+below,26,17,pad.n.length>3?9:12);}
 
-// Четыре LED-группы размещены дугой ВОКРУГ монтажных отверстий,
-// на золотистой периферийной зоне платы, как на референсе пользователя.
-// Каждая площадка — маленький круглый контакт с медным кольцом.
-// Порядок контактов указан на шелкографии рядом с каждой группой: G / 5V / DIN.
-const LED_CORNERS=[
- // отверстие FC V3: координаты из контура этой модели; контакты идут по внешней дуге
- {id:'LED_TL',hole:[447,183],pads:[ [422,166,'G'],[416,183,'5V'],[422,200,'DIN'] ]},
- {id:'LED_TR',hole:[757,183],pads:[ [782,166,'G'],[788,183,'5V'],[782,200,'DIN'] ]},
- {id:'LED_BL',hole:[447,497],pads:[ [422,480,'G'],[416,497,'5V'],[422,514,'DIN'] ]},
- {id:'LED_BR',hole:[757,497],pads:[ [782,480,'G'],[788,497,'5V'],[782,514,'DIN'] ]}
-];
-const ledCopper=std('#d9ad4a',.96,.24),ledBore=std('#101614',.12,.8);
-for(const corner of LED_CORNERS){
- for(const [px,py,name] of corner.pads){
-  const [a,b]=P(px,py);
-  // Маленькая открытая круглая медная площадка — не разъём и не LED-индикатор.
-  const pad=cyl(.052,.025,ledCopper,a,.022,b,24);
-  cyl(.023,.028,ledBore,a,.037,b,20);
-  pad.userData={id:'fc.'+corner.id+'_'+name,n:corner.id+'_'+name,display:name,kind:'led-strip-pad'};
-  hit.push(pad);
-  label(name,px,py+(py<340?-10:10),18,13,8);
- }
-}
+// угловые LED-площадки D1–D4: по три вокруг каждого крепёжного отверстия
+for(const [d,list] of [['D4',[['G',410,196],['5V',416,155],['D4',462,146]]],['D2',[['G',742,146],['5V',788,155],['D2',794,196]]],
+ ['D3',[['D3',410,484],['5V',416,562],['G',462,578]]],['D1',[['G',794,484],['5V',788,562],['D1',742,578]]]]){
+ for(const [n,x,y] of list){const [a,b]=P(x,y),m=cyl(.09,.03,gold.clone(),a,.02,b,24);m.userData={id:'fc.'+d+'_'+n,n};hit.push(m);
+  label(n,x+(x<602?-22:22),y+(y<340?-9:9),28,18,13);}}
+// светодиодные ленты: спереди и на четырёх лучах
+function strip(id,name,x,z,leds){bx(leds*.24+.3,.1,.42,black,x,-.12,z);
+ for(let i=0;i<leds;i++){const c=['#ff3b30','#ff9500','#34c759','#0a84ff','#bf5af2'][i%5];bx(.15,.07,.17,std(c,0,.3,{emissive:c,emissiveIntensity:.6}),x+(i-(leds-1)/2)*.24,-.04,z-.05);}
+ text(name,x,z-.4,150,22,15);pins(id,['DIN','5V','G'],x,z+.45);}
+strip('led','LED-ЛЕНТА',0,-3.55,5);
+strip('d4','ЛУЧ D4',-2.75,-3.05,3);strip('d2','ЛУЧ D2',2.75,-3.05,3);strip('d3','ЛУЧ D3',-2.75,2.75,3);strip('d1','ЛУЧ D1',2.75,2.75,3);
 // ---------- соединения ----------
 // [контакт устройства, контакт FC или ESC]
 const TASKS={
@@ -167,10 +147,12 @@ const TASKS={
  'Камера':[['cam.Video','CAM'],['cam.Menu','CC'],['cam.5V','5V'],['cam.GND','G']],
  'VTX':[['vtx.VID','VTX'],['vtx.RX','T1'],['vtx.5V','5V'],['vtx.GND','G']],
  'Зуммер':[['bz.+','BZ+'],['bz.-','BZ-']],
+ 'LED-лента':[['led.DIN','LED'],['led.5V','5V'],['led.G','G']],
+ 'LED на лучах':['4','2','3','1'].flatMap(n=>[['d'+n+'.DIN','D'+n],['d'+n+'.5V','5V'],['d'+n+'.G','G']]),
  'ESC и моторы':[['fc.cable','esc.cable'],['mot.M1','esc.M1'],['mot.M2','esc.M2'],['mot.M3','esc.M3'],['mot.M4','esc.M4'],['bat.+','esc.+'],['bat.-','esc.-']],
 };
-const NOTE={'Камера':'Питание 5 В — учебное допущение: проверь паспорт своей Foxeer.','VTX':'Требует подтверждения: сверь питание и управление с инструкцией своей платы.','ESC и моторы':'Мотор подключается тремя проводами. Здесь они показаны одним действием.'};
-const FCN=new Set([...PADS.map(p=>p.n),...['LED_TL','LED_TR','LED_BL','LED_BR'].flatMap(c=>[c+'_G',c+'_5V',c+'_DIN'])]);
+const NOTE={'LED-лента':'Обычная площадка LED управляется Betaflight. Стрелка данных на ленте идёт от DIN.','LED на лучах':'D1–D4 светят одинаково. Долгое нажатие BOOT переключает управление между SpeedyBee и Betaflight.','Камера':'Питание 5 В — учебное допущение: проверь паспорт своей Foxeer.','VTX':'Требует подтверждения: сверь питание и управление с инструкцией своей платы.','ESC и моторы':'Мотор подключается тремя проводами. Здесь они показаны одним действием.'};
+const FCN=new Set([...PADS.map(p=>p.n),'D1','D2','D3','D4']);
 const key=d=>d.id.startsWith('fc.')&&FCN.has(d.n)?d.n:d.id;
 function find(a,b){for(const [task,list] of Object.entries(TASKS))for(const l of list){
  if(l[0]===a.id&&l[1]===key(b))return{task,l,from:a,to:b};if(l[0]===b.id&&l[1]===key(a))return{task,l,from:b,to:a};}}
@@ -181,6 +163,7 @@ function why(a,b){
  const d=a.n,f=b.n,dg=/^(G|GND)$/.test(d),dp=d==='5V'||d==='+';
  if(f==='BAT')return 'BAT — полное напряжение аккумулятора, до 25,2 В. Учебное устройство может сгореть.';
  if(dp&&f==='G'||dg&&/^(5V|4V5|3V3|9V)$/.test(f))return 'Плюс питания соединён с землёй: это короткое замыкание.';
+ if(d==='DIN')return 'DIN — вход данных ленты. Передняя лента идёт на LED, ленты на лучах — на D1–D4 своего угла.';
  if(dg)return 'GND подключается только к площадке G: без общего минуса сигнал не работает.';
  if(dp&&f==='9V')return '9 В для контакта на 5 В слишком много.';
  if(d==='TX'&&f[0]==='T'||d==='RX'&&f[0]==='R')return 'TX передаёт, RX принимает. Соединяй TX с RX, а RX с TX.';
@@ -191,7 +174,7 @@ function why(a,b){
 let first=null,errors=0,current='ELRS';const done=new Set(),wires=[];
 const total=Object.values(TASKS).flat().length;
 const glow=(m,c)=>{m.material.color.set(c||'#d9ad4a');m.material.emissive.set(c||'#000000');m.scale.y=c?3:1;};
-const WHO={rx:'приёмника',cam:'камеры',vtx:'видеопередатчика',bz:'зуммера'};
+const WHO={rx:'приёмника',cam:'камеры',vtx:'видеопередатчика',bz:'зуммера',led:'передней ленты',d1:'ленты D1',d2:'ленты D2',d3:'ленты D3',d4:'ленты D4'};
 const todo=()=>TASKS[current].find(l=>!done.has(l[0]));
 const stepPin=()=>{const l=todo();return l&&hit.find(h=>h.userData.id===l[0]);};
 function goal(l){
@@ -208,7 +191,7 @@ function panel(msg=''){
  [...tabs.children].forEach(b=>b.classList.toggle('on',b.textContent===current));}
 const info=d=>{const i=d.id.startsWith('fc.')&&INFO[d.n];return i?`<p><b>${d.n}</b>: ${i[0]}. ${i[1]}; ${i[2]}; ${i[3]}.</p>`:'';};
 // камера подлетает к нужной части стола, чтобы подписи были крупными
-const VIEW={'ELRS':[1.9,-.6,8.5],'Камера':[-1.9,-.7,8.5],'VTX':[2,.3,8.5],'Зуммер':[-1.9,.9,8],'ESC и моторы':[0,5.8,12],'Весь стол':[0,2.6,19]};
+const VIEW={'LED-лента':[0,-2.4,8],'LED на лучах':[0,0,11.5],'ELRS':[1.9,-.6,8.5],'Камера':[-1.9,-.7,8.5],'VTX':[2,.3,8.5],'Зуммер':[-1.9,.9,8],'ESC и моторы':[0,5.8,12],'Весь стол':[0,2.6,19]};
 function look(name){const [x,z,dist]=VIEW[name],d=dist*Math.max(1,1.25/camera.aspect);controls.target.set(x,0,z);camera.position.set(x,d*.92,z+d*.4);controls.update();}
 function connect(f){
  const a=f.from.position,b=f.to.position,id=f.l[0],d=f.from.userData.n;
