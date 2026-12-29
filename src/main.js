@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import './style.css';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { motorPos, makeFrame, makeMotor, makeProp, makeEsc, makeFC, makeBattery, makeReceiver } from './drone.js';
 
 const $=id=>document.getElementById(id);
 const catalog=[
@@ -13,7 +15,6 @@ const catalog=[
  {id:'props',name:'Пропеллеры 5×3',meta:'3 лопасти · 4 × 4,5 г',icon:'✣',desc:'Четыре пропеллера преобразуют вращение моторов в тягу.',slots:['prop-0','prop-1','prop-2','prop-3']}
 ];
 const installed=new Set(['frame']);let selected=null,scene,camera,renderer,controls,drone,raycaster,pointer,targets=[],rings=[],preview=null,toastTimer=0;
-const motorPos=[[-1.28,-1.28],[1.28,-1.28],[-1.28,1.28],[1.28,1.28]];
 function surfaceTexture(base,lines=false){const c=document.createElement('canvas');c.width=256;c.height=256;const x=c.getContext('2d');x.fillStyle=base;x.fillRect(0,0,256,256);let seed=17;for(let i=0;i<7000;i++){seed=(seed*1664525+1013904223)>>>0;const px=(seed>>>8)%256;seed=(seed*1664525+1013904223)>>>0;const py=(seed>>>8)%256;const v=seed%70;x.fillStyle='rgba('+v+','+v+','+v+',.12)';x.fillRect(px,py,1+(seed%3),1+(seed%3));}if(lines){x.strokeStyle='rgba(200,220,220,.18)';for(let i=0;i<256;i+=12){x.beginPath();x.moveTo(i,0);x.lineTo(i,256);x.stroke();}}const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;return t;}
 const texConcrete=surfaceTexture('#777b78'),texCarbon=surfaceTexture('#20272b',true),texFloor=surfaceTexture('#4b5352');
 const M={
@@ -29,10 +30,10 @@ function roundedBox(parent,w,h,d,r,mat,pos){return mesh(parent,new RoundedBoxGeo
 function beam(parent,a,b,r,mat,radial=10){const start=new THREE.Vector3(...a),end=new THREE.Vector3(...b),dir=end.clone().sub(start);const o=mesh(parent,new THREE.CylinderGeometry(r*.78,r,dir.length(),radial),mat,start.clone().add(end).multiplyScalar(.5).toArray());o.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),dir.normalize());return o;}
 function addTextPanel(parent,pos,w,h,label){box(parent,w,h,.035,M.dark,pos);box(parent,w-.08,.018,.012,M.teal,[pos[0],pos[1]+h*.32,pos[2]+.025]);}
 function buildRoom(){
- scene.background=new THREE.Color('#10191d');scene.fog=new THREE.Fog('#10191d',16,33);
+ scene.background=new THREE.Color('#aeb2b5');scene.fog=new THREE.Fog('#aeb2b5',14,30);
  // industrial concrete floor and wall shell
  box(scene,22,.28,20,M.floor,[0,-.18,0]);
- const grid=new THREE.GridHelper(22,44,0x596a6b,0x465456);grid.position.y=-.025;scene.add(grid);
+ 
  box(scene,22,7,.28,M.wall,[0,3.3,-7.8]);box(scene,.28,7,16,M.wall2,[-10.8,3.3,0]);box(scene,.28,7,16,M.wall2,[10.8,3.3,0]);
  // Open ceiling: keep the workshop roofless so the camera can orbit freely.
  // wall panels and upper girders
@@ -45,8 +46,6 @@ function buildRoom(){
  }
  // rear work-zone sign
  box(scene,3.6,.65,.14,M.dark,[0,6.1,-7.55]);box(scene,2.7,.035,.03,M.teal,[0,6.1,-7.45]);
- // industrial lamps
- for(let x of [-6,-2,2,6]){box(scene,1.7,.12,.48,M.metal,[x,6.3,-1]);const light=new THREE.PointLight(0xc8f4ed,38,10,2);light.position.set(x,5.9,-1);scene.add(light);box(scene,1.45,.035,.32,material('#d5fff4',.1,.22),[x,6.22,-1]);}
  // tool cabinets
  for(let x of [-8.7,8.7]){box(scene,1.25,2.2,1.1,M.dark,[x,1.1,-4.9]);for(let y of [.5,1.05,1.6]){box(scene,1.08,.035,.025,M.edge,[x,y,-4.32]);cylinder(scene,.035,.035,.08,M.teal,[x+.38,y+.12,-4.28],12,[Math.PI/2,0,0]);}}
  // shelves on rear wall with visible components
@@ -56,14 +55,7 @@ function buildRoom(){
  for(let x of [-2.7,2.7])for(let z of [-1.4,1.4])box(scene,.14,1.15,.14,M.dark,[x,.58,z]);
  for(let x of [-1.8,-.6,.6,1.8]){box(scene,.75,.22,.025,M.edge,[x,.8,1.78]);cylinder(scene,.04,.04,.05,M.metal,[x,.81,1.82],12,[Math.PI/2,0,0]);}
  // anti-static mat
- box(scene,4.9,.025,2.45,material('#173b3b',.05,.9),[0,1.4,0]);
- // soldering station and tool rack
- box(scene,.95,.52,.65,M.dark,[-2.25,1.58,-.8]);box(scene,.72,.035,.45,M.green,[-2.25,1.86,-.8]);
- cylinder(scene,.12,.12,.12,M.gold,[-2.25,1.95,-.8]);
- // soldering iron stand
- cylinder(scene,.17,.2,.08,M.edge,[2.25,1.46,-.85]);cylinder(scene,.025,.025,.8,M.metal,[2.25,1.85,-.85],12,[0,0,-.35]);
- // parts trays
- for(let i=0;i<4;i++){box(scene,.65,.08,.52,M.dark,[-2.3+i*1.52,1.48,1.03]);for(let j=0;j<4;j++)cylinder(scene,.045,.045,.035,i%2?M.gold:M.metal,[-2.52+i*1.52+(j%2)*.22,1.55, .91+Math.floor(j/2)*.2],12);}
+ box(scene,4.9,.025,2.45,material('#d9dad8',0,.85),[0,1.4,0]);
  // floor markings
  for(let x=-4;x<=4;x+=2)box(scene,.035,.008,1.2,M.gold,[x,.002,-3.4]);
 }
@@ -80,54 +72,11 @@ function addSocket(id,pos,radius=.36){
  const ring=new THREE.Mesh(new THREE.TorusGeometry(radius*.76,.018,8,40),new THREE.MeshBasicMaterial({color:0x28f0d0,transparent:true,opacity:.025}));ring.rotation.x=Math.PI/2;ring.position.set(pos[0],pos[1]+.13,pos[2]);drone.add(ring);rings.push({id,ring});
 }
 function buildDrone(){
- drone=new THREE.Group();scene.add(drone);
- // X carbon frame: laminated arms and center plates
- // Individually shaped carbon-fibre arms with tapered motor ends.
- motorPos.forEach(([x,z])=>beam(drone,[0,1.66,0],[x*.91,1.66,z*.91],.115,M.carbon,8));
- roundedBox(drone,.92,.13,.82,.13,M.edge,[0,1.72,0]);roundedBox(drone,.68,.075,.62,.1,M.dark,[0,1.82,0]);
- for(let x of [-.26,.26])for(let z of [-.26,.26])cylinder(drone,.035,.035,.24,M.metal,[x,1.94,z]);
- motorPos.forEach((p,i)=>{
-   const [x,z]=p;cylinder(drone,.34,.31,.12,M.edge,[x,1.73,z]);cylinder(drone,.25,.25,.045,M.dark,[x,1.81,z]);
-   for(let j=0;j<4;j++){const a=j*Math.PI/2;cylinder(drone,.025,.025,.03,M.metal,[x+Math.cos(a)*.2,1.81,z+Math.sin(a)*.2],12);}
-   addSocket('motor-'+i,[x,1.9,z],.4);
- });
- addSocket('esc',[0,2.03,0],.49);addSocket('fc',[0,2.25,0],.49);
- addSocket('battery',[0,2.68,-.08],.61);addSocket('receiver',[.66,2.23,.1],.32);
- motorPos.forEach((p,i)=>addSocket('prop-'+i,[p[0],2.22,p[1]],.49));
- // carbon arm chamfer-like braces and visible frame hardware
- for(let x of [-.3,.3])for(let z of [-.3,.3])cylinder(drone,.028,.028,.07,M.gold,[x,1.84,z],12);
-}
-function makeMotor(i){
- const g=new THREE.Group(),[x,z]=motorPos[i];g.position.set(x,1.9,z);
- cylinder(g,.245,.225,.19,M.metal,[0,.09,0],40);cylinder(g,.205,.205,.055,M.dark,[0,.205,0],40);
- cylinder(g,.145,.145,.065,M.teal,[0,.26,0],32);cylinder(g,.07,.07,.045,M.gold,[0,.315,0],24);
- cylinder(g,.035,.035,.12,M.metal,[0,.39,0],20);
- for(let k=0;k<12;k++){const a=k*Math.PI/6;box(g,.025,.018,.065,M.dark,[Math.cos(a)*.17,.09,Math.sin(a)*.17],[0,-a,0]);}
- return g;
-}
-function makeEsc(){
- const g=new THREE.Group();g.position.set(0,2.03,0);roundedBox(g,.7,.07,.66,.07,M.dark,[0,0,0]);roundedBox(g,.58,.035,.54,.045,M.green,[0,.05,0]);
- for(let i=0;i<8;i++)box(g,.09,.045,.075,M.metal,[-.22+(i%4)*.145,.09,-.17+Math.floor(i/4)*.32]);
- box(g,.18,.065,.13,M.gold,[0,.1,0]);return g;
-}
-function makeFC(){
- const g=new THREE.Group();g.position.set(0,2.25,0);roundedBox(g,.6,.055,.55,.06,M.green,[0,0,0]);roundedBox(g,.2,.075,.19,.035,M.dark,[0,.06,0]);box(g,.13,.02,.12,M.gold,[.16,.065,-.13]);
- for(let x of [-.24,.24])for(let z of [-.2,.2])cylinder(g,.035,.035,.07,M.metal,[x,.035,z],12);return g;
-}
-function makeBattery(){
- const g=new THREE.Group();g.position.set(0,2.69,-.08);roundedBox(g,.62,.34,1.12,.11,M.gold,[0,0,0]);roundedBox(g,.64,.04,1.15,.04,M.dark,[0,.18,0]);
- for(let i=0;i<3;i++)box(g,.5,.015,.025,M.metal,[0,.205,-.32+i*.32]);
- const cable=mesh(g,new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(.2,.08,-.5),new THREE.Vector3(.42,.12,-.64),new THREE.Vector3(.42,.03,-.8)]),16,.025,8,false),material('#d44a3f',.1,.45));return g;
-}
-function makeReceiver(){
- const g=new THREE.Group();g.position.set(.66,2.23,.1);box(g,.3,.08,.22,M.dark,[0,0,0]);box(g,.19,.025,.14,M.green,[0,.055,0]);
- cylinder(g,.012,.012,.62,M.metal,[.12,.34,0],8,[0,0,-.18]);cylinder(g,.025,.025,.05,M.gold,[.17,.65,0],12);return g;
-}
-function propellerBlade(){const sh=new THREE.Shape();sh.moveTo(.07,-.04);sh.quadraticCurveTo(.28,-.13,.53,-.075);sh.quadraticCurveTo(.62,-.015,.48,.045);sh.quadraticCurveTo(.25,.105,.07,.04);sh.closePath();return sh;}
-function makeProp(i){
- const g=new THREE.Group(),[x,z]=motorPos[i];g.position.set(x,2.23,z);const bladeMat=M.teal.clone();bladeMat.side=THREE.DoubleSide;cylinder(g,.12,.12,.045,M.teal,[0,0,0],28);
- for(let b=0;b<3;b++){const a=b*Math.PI*2/3;const blade=mesh(g,new THREE.ShapeGeometry(propellerBlade()),bladeMat,[0,.025,0]);blade.rotation.set(-Math.PI/2,0,a);blade.scale.setScalar(1.76);}
- return g;
+ drone=new THREE.Group();scene.add(drone);drone.add(makeFrame());
+ motorPos.forEach(([x,z],i)=>addSocket('motor-'+i,[x,1.85,z],.4));
+ addSocket('esc',[0,1.82,0],.49);addSocket('fc',[0,2,0],.49);
+ addSocket('battery',[0,2.55,0],.61);addSocket('receiver',[0,1.85,-.62],.32);
+ motorPos.forEach(([x,z],i)=>addSocket('prop-'+i,[x,2.1,z],.49));
 }
 function showToast(msg){const t=$('toast');t.textContent=msg;t.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove('show'),1900);}
 const requires={fc:['esc'],receiver:['fc'],battery:['esc','fc'],'prop-0':['motor-0'],'prop-1':['motor-1'],'prop-2':['motor-2'],'prop-3':['motor-3']};
@@ -176,11 +125,13 @@ function onPick(e){
  const hits=raycaster.intersectObjects(targets,false);const free=hits.map(h=>h.object.userData.slot).filter(fits);if(free.length)install(free.find(s=>!missing(s))||free[0]);
 }
 function init(){
- const host=$('world');scene=new THREE.Scene();camera=new THREE.PerspectiveCamera(48,1,.1,80);camera.position.set(8.7,7.2,10.5);
+ $('worldLabel').remove();
+ const host=$('world');scene=new THREE.Scene();camera=new THREE.PerspectiveCamera(48,1,.1,80);camera.position.set(2.4,4,5.8);
  renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.6));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;host.appendChild(renderer.domElement);
- controls=new OrbitControls(camera,renderer.domElement);controls.target.set(0,1.35,0);controls.enableDamping=true;controls.dampingFactor=.065;controls.enablePan=false;controls.screenSpacePanning=false;controls.minDistance=3.2;controls.maxDistance=7.4;controls.maxPolarAngle=1.34;controls.minPolarAngle=.62;controls.update();
- scene.add(new THREE.HemisphereLight(0xc8e7e4,0x253137,1.7));const key=new THREE.DirectionalLight(0xffe6c6,3.1);key.position.set(-5,10,6);key.castShadow=true;key.shadow.mapSize.set(2048,2048);key.shadow.camera.left=-12;key.shadow.camera.right=12;key.shadow.camera.top=12;key.shadow.camera.bottom=-12;scene.add(key);
- const fill=new THREE.PointLight(0x20d6bd,26,18);fill.position.set(3,4,1);scene.add(fill);buildRoom();buildDrone();
+ controls=new OrbitControls(camera,renderer.domElement);controls.target.set(0,1.85,0);controls.enableDamping=true;controls.dampingFactor=.065;controls.enablePan=false;controls.screenSpacePanning=false;controls.minDistance=3.2;controls.maxDistance=7.4;controls.maxPolarAngle=1.34;controls.minPolarAngle=.62;controls.update();
+ const pm=new THREE.PMREMGenerator(renderer);scene.environment=pm.fromScene(new RoomEnvironment(),.04).texture;pm.dispose();
+ const key=new THREE.DirectionalLight(0xffffff,2.2);key.position.set(-4,9,5);key.castShadow=true;key.shadow.mapSize.set(2048,2048);key.shadow.camera.left=-5;key.shadow.camera.right=5;key.shadow.camera.top=5;key.shadow.camera.bottom=-5;key.shadow.bias=-.0004;scene.add(key);
+ buildRoom();buildDrone();
  raycaster=new THREE.Raycaster();pointer=new THREE.Vector2();let down=null,start=null;
  renderer.domElement.addEventListener('pointerdown',e=>{down=start={x:e.clientX,y:e.clientY};const r=renderer.domElement.getBoundingClientRect();pointer.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);raycaster.setFromCamera(pointer,camera);if(preview&&raycaster.intersectObject(preview,true).length)controls.enabled=false;});
  renderer.domElement.addEventListener('pointermove',e=>{if(!down||!preview||controls.enabled)return;preview.rotation.y+=(e.clientX-down.x)*.012;preview.rotation.x+=(e.clientY-down.y)*.009;down={x:e.clientX,y:e.clientY};});
