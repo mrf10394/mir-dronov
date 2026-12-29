@@ -101,31 +101,31 @@ function makeMotor(i){
  cylinder(g,.145,.145,.065,M.teal,[0,.26,0],32);cylinder(g,.07,.07,.045,M.gold,[0,.315,0],24);
  cylinder(g,.035,.035,.12,M.metal,[0,.39,0],20);
  for(let k=0;k<12;k++){const a=k*Math.PI/6;box(g,.025,.018,.065,M.dark,[Math.cos(a)*.17,.09,Math.sin(a)*.17],[0,-a,0]);}
- drone.add(g);
+ return g;
 }
 function makeEsc(){
  const g=new THREE.Group();g.position.set(0,2.03,0);roundedBox(g,.7,.07,.66,.07,M.dark,[0,0,0]);roundedBox(g,.58,.035,.54,.045,M.green,[0,.05,0]);
  for(let i=0;i<8;i++)box(g,.09,.045,.075,M.metal,[-.22+(i%4)*.145,.09,-.17+Math.floor(i/4)*.32]);
- box(g,.18,.065,.13,M.gold,[0,.1,0]);drone.add(g);
+ box(g,.18,.065,.13,M.gold,[0,.1,0]);return g;
 }
 function makeFC(){
  const g=new THREE.Group();g.position.set(0,2.25,0);roundedBox(g,.6,.055,.55,.06,M.green,[0,0,0]);roundedBox(g,.2,.075,.19,.035,M.dark,[0,.06,0]);box(g,.13,.02,.12,M.gold,[.16,.065,-.13]);
- for(let x of [-.24,.24])for(let z of [-.2,.2])cylinder(g,.035,.035,.07,M.metal,[x,.035,z],12);drone.add(g);
+ for(let x of [-.24,.24])for(let z of [-.2,.2])cylinder(g,.035,.035,.07,M.metal,[x,.035,z],12);return g;
 }
 function makeBattery(){
  const g=new THREE.Group();g.position.set(0,2.69,-.08);roundedBox(g,.62,.34,1.12,.11,M.gold,[0,0,0]);roundedBox(g,.64,.04,1.15,.04,M.dark,[0,.18,0]);
  for(let i=0;i<3;i++)box(g,.5,.015,.025,M.metal,[0,.205,-.32+i*.32]);
- const cable=mesh(g,new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(.2,.08,-.5),new THREE.Vector3(.42,.12,-.64),new THREE.Vector3(.42,.03,-.8)]),16,.025,8,false),material('#d44a3f',.1,.45));drone.add(g);
+ const cable=mesh(g,new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(.2,.08,-.5),new THREE.Vector3(.42,.12,-.64),new THREE.Vector3(.42,.03,-.8)]),16,.025,8,false),material('#d44a3f',.1,.45));return g;
 }
 function makeReceiver(){
  const g=new THREE.Group();g.position.set(.66,2.23,.1);box(g,.3,.08,.22,M.dark,[0,0,0]);box(g,.19,.025,.14,M.green,[0,.055,0]);
- cylinder(g,.012,.012,.62,M.metal,[.12,.34,0],8,[0,0,-.18]);cylinder(g,.025,.025,.05,M.gold,[.17,.65,0],12);drone.add(g);
+ cylinder(g,.012,.012,.62,M.metal,[.12,.34,0],8,[0,0,-.18]);cylinder(g,.025,.025,.05,M.gold,[.17,.65,0],12);return g;
 }
 function propellerBlade(){const sh=new THREE.Shape();sh.moveTo(.07,-.04);sh.quadraticCurveTo(.28,-.13,.53,-.075);sh.quadraticCurveTo(.62,-.015,.48,.045);sh.quadraticCurveTo(.25,.105,.07,.04);sh.closePath();return sh;}
 function makeProp(i){
  const g=new THREE.Group(),[x,z]=motorPos[i];g.position.set(x,2.23,z);cylinder(g,.12,.12,.045,M.teal,[0,0,0],28);
  for(let b=0;b<3;b++){const a=b*Math.PI*2/3;const blade=mesh(g,new THREE.ShapeGeometry(propellerBlade()),M.teal,[0,.025,0]);blade.rotation.x=-Math.PI/2;blade.rotation.y=-a;}
- drone.add(g);
+ return g;
 }
 function showToast(msg){const t=$('toast');t.textContent=msg;t.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove('show'),1900);}
 function choose(id){
@@ -136,21 +136,18 @@ function choose(id){
  $('interaction').textContent='УСТАНОВИ '+p.name.toUpperCase()+' · '+remaining+' ШТ.';
  $('missionText').textContent=p.desc;
  // A hovering ghost part signals that the player has picked it up.
- if(preview)scene.remove(preview);preview=makePreview(id);preview.position.set(0,2.8,2.2);scene.add(preview);
+ if(preview)scene.remove(preview);preview=makePreview(id);preview.position.set(3.55,1.65,.15);scene.add(preview);
 }
 function makePreview(id){
  const g=new THREE.Group();
- if(id==='motors'){cylinder(g,.22,.2,.17,M.metal,[0,0,0],32);cylinder(g,.12,.12,.07,M.teal,[0,.12,0],24);}
- else if(id==='props'){cylinder(g,.11,.11,.04,M.teal,[0,0,0]);for(let b=0;b<3;b++){const a=b*Math.PI*2/3;const o=box(g,.55,.02,.1,M.teal,[Math.cos(a)*.27,.02,Math.sin(a)*.27]);o.rotation.y=-a;}}
- else if(id==='battery'){box(g,.58,.3,.95,M.gold,[0,0,0]);box(g,.6,.035,.98,M.dark,[0,.16,0]);}
- else {box(g,.52,.08,.48,id==='receiver'?M.dark:M.green,[0,0,0]);box(g,.3,.045,.25,M.gold,[0,.07,0]);}
- return g;
+ if(id==='motors')g.add(makeMotor(0));else if(id==='esc')g.add(makeEsc());else if(id==='fc')g.add(makeFC());else if(id==='battery')g.add(makeBattery());else if(id==='receiver')g.add(makeReceiver());else if(id==='props')g.add(makeProp(0));
+ g.scale.setScalar(id==='motors'||id==='props'?1.25:1);return g;
 }
 function install(id){
  if(!selected)return;const p=catalog.find(x=>x.id===selected);if(!p||!p.slots.includes(id)||installed.has(id))return;
  installed.add(id);
- if(id.startsWith('motor-'))makeMotor(Number(id.split('-')[1]));
- else if(id==='esc')makeEsc();else if(id==='fc')makeFC();else if(id==='battery')makeBattery();else if(id==='receiver')makeReceiver();else if(id.startsWith('prop-'))makeProp(Number(id.split('-')[1]));
+ if(id.startsWith('motor-'))drone.add(makeMotor(Number(id.split('-')[1])));
+ else if(id==='esc')drone.add(makeEsc());else if(id==='fc')drone.add(makeFC());else if(id==='battery')drone.add(makeBattery());else if(id==='receiver')drone.add(makeReceiver());else if(id.startsWith('prop-'))drone.add(makeProp(Number(id.split('-')[1])));
  const remain=p.slots.filter(s=>!installed.has(s));
  if(!remain.length){selected=null;if(preview){scene.remove(preview);preview=null;}showToast('Компонент установлен');$('interaction').textContent='ВЫБЕРИ СЛЕДУЮЩУЮ ДЕТАЛЬ';}
  else showToast('Установлено · осталось '+remain.length);
@@ -183,7 +180,7 @@ function init(){
  window.addEventListener('resize',resize);resize();animate();
 }
 function resize(){const w=window.innerWidth,h=window.innerHeight;camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h);}
-function animate(){requestAnimationFrame(animate);controls.update();if(preview){preview.position.y=2.95+Math.sin(performance.now()*.0025)*.07;preview.rotation.y+=.008;}renderer.render(scene,camera);}
+function animate(){requestAnimationFrame(animate);controls.update();if(preview){preview.position.y=1.65+Math.sin(performance.now()*.0025)*.035;}renderer.render(scene,camera);}
 $('resetBtn').addEventListener('click',()=>location.reload());
 $('closeFlight').addEventListener('click',()=>$('flightOverlay').classList.remove('show'));
 init();renderInventory();updateHud();
