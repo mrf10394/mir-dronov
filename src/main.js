@@ -138,12 +138,12 @@ function choose(id){
  $('interaction').textContent='УСТАНОВИ '+p.name.toUpperCase()+' · '+remaining+' ШТ.';
  $('missionText').textContent=p.desc;
  // A hovering ghost part signals that the player has picked it up.
- if(preview)scene.remove(preview);preview=makePreview(id);preview.position.set(3.55,1.65,.15);scene.add(preview);
+ if(preview)scene.remove(preview);preview=makePreview(id);preview.position.set(3.55,0,.15);scene.add(preview);
 }
 function makePreview(id){
  const g=new THREE.Group();
  if(id==='motors')g.add(makeMotor(0));else if(id==='esc')g.add(makeEsc());else if(id==='fc')g.add(makeFC());else if(id==='battery')g.add(makeBattery());else if(id==='receiver')g.add(makeReceiver());else if(id==='props')g.add(makeProp(0));
- g.scale.setScalar(id==='motors'||id==='props'?1.25:1);return g;
+ if(g.children[0])g.children[0].position.set(0,0,0);g.scale.setScalar(id==='motors'||id==='props'?1.25:1);return g;
 }
 function install(id){
  if(!selected)return;const p=catalog.find(x=>x.id===selected);if(!p||!p.slots.includes(id)||installed.has(id))return;
@@ -183,7 +183,7 @@ function init(){
  window.addEventListener('resize',resize);resize();animate();
 }
 function resize(){const w=window.innerWidth,h=window.innerHeight;camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h);}
-function animate(){requestAnimationFrame(animate);controls.update();if(preview){preview.position.y=1.65+Math.sin(performance.now()*.0025)*.035;}renderer.render(scene,camera);}
+function animate(){requestAnimationFrame(animate);controls.update();if(preview){preview.position.y=Math.sin(performance.now()*.0025)*.035;}renderer.render(scene,camera);}
 $('resetBtn').addEventListener('click',()=>location.reload());
 $('closeFlight').addEventListener('click',()=>$('flightOverlay').classList.remove('show'));
 init();renderInventory();updateHud();
