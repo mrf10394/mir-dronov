@@ -14,10 +14,12 @@ const catalog=[
 ];
 const installed=new Set(['frame']);let selected=null,scene,camera,renderer,controls,drone,raycaster,pointer,targets=[],rings=[],preview=null,toastTimer=0;
 const motorPos=[[-1.28,-1.28],[1.28,-1.28],[-1.28,1.28],[1.28,1.28]];
+function surfaceTexture(base,lines=false){const c=document.createElement('canvas');c.width=256;c.height=256;const x=c.getContext('2d');x.fillStyle=base;x.fillRect(0,0,256,256);let seed=17;for(let i=0;i<7000;i++){seed=(seed*1664525+1013904223)>>>0;const px=(seed>>>8)%256;seed=(seed*1664525+1013904223)>>>0;const py=(seed>>>8)%256;const v=seed%70;x.fillStyle='rgba('+v+','+v+','+v+',.12)';x.fillRect(px,py,1+(seed%3),1+(seed%3));}if(lines){x.strokeStyle='rgba(200,220,220,.18)';for(let i=0;i<256;i+=12){x.beginPath();x.moveTo(i,0);x.lineTo(i,256);x.stroke();}}const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;return t;}
+const texConcrete=surfaceTexture('#777b78'),texCarbon=surfaceTexture('#20272b',true),texFloor=surfaceTexture('#4b5352');
 const M={
- carbon:material('#202a30',.82,.3),edge:material('#64747a',.72,.27),dark:material('#11191d',.5,.4),metal:material('#a7b1b2',.9,.2),
+ carbon:new THREE.MeshStandardMaterial({color:'#343c40',map:texCarbon,metalness:.72,roughness:.36}),edge:material('#64747a',.72,.27),dark:material('#11191d',.5,.4),metal:material('#a7b1b2',.9,.2),
  teal:material('#16cbb5',.48,.28),green:material('#1e6158',.5,.36),gold:material('#c89a4e',.58,.3),rubber:material('#111719',.05,.8),
- wall:material('#27353a',.3,.75),wall2:material('#1a282d',.35,.7),floor:material('#303b3e',.2,.82),glass:new THREE.MeshStandardMaterial({color:'#3c8790',metalness:.15,roughness:.2,transparent:true,opacity:.38})
+ wall:new THREE.MeshStandardMaterial({color:'#777b78',map:texConcrete,roughness:.94}),wall2:material('#1a282d',.35,.7),floor:new THREE.MeshStandardMaterial({color:'#59615f',map:texFloor,roughness:.9}),glass:new THREE.MeshStandardMaterial({color:'#3c8790',metalness:.15,roughness:.2,transparent:true,opacity:.38})
 };
 function material(c,m=0.25,r=.5){return new THREE.MeshStandardMaterial({color:c,metalness:m,roughness:r});}
 function mesh(parent,geo,mat,pos=[0,0,0],rot=[0,0,0]){const o=new THREE.Mesh(geo,mat);o.position.set(...pos);o.rotation.set(...rot);o.castShadow=true;o.receiveShadow=true;parent.add(o);return o;}
