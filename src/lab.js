@@ -81,7 +81,7 @@ const text=(t,x,z,w=120,h=22,s=14,y=.02)=>{const m=label(t,x*100+602,z*100+340,w
 const wire=(pts,color,r=.028)=>mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(p=>new THREE.Vector3(...p))),32,r,8),std(color,.1,.45),0,0,0);
 const black=std('#121416',.3,.45),red=std('#b8241c',.15,.4),yellow=std('#e0ab1b',.1,.5);
 const hit=[];
-function pin(id,n,x,z,tag=true){const m=bx(.18,.04,.26,gold.clone(),x,.02,z);m.userData={id,n};hit.push(m);if(tag)text(n,x,z+.25,32,14,n.length>3?8:10,.03);}
+function pin(id,n,x,z,tag=true){const m=bx(.18,.04,.26,gold.clone(),x,.02,z);m.userData={id,n};hit.push(m);if(tag)text(n,x,z+.25,44,22,n.length>5?11:16,.03);}
 const pins=(dev,list,x,z)=>list.forEach((n,i)=>pin(dev+'.'+n,n,x+(i-(list.length-1)/2)*.36,z));
 // камера Foxeer
 bx(1.1,.9,.7,black,-4.3,.3,-2.1);const lens=cyl(.42,.55,black,-4.3,.3,-2.7);lens.rotation.x=Math.PI/2;
@@ -98,7 +98,7 @@ const vg=new THREE.ExtrudeGeometry(hex,{depth:.14,bevelEnabled:false});vg.rotate
 bx(.36,.1,.36,black,4.1,.04,1.05);bx(.26,.09,.18,metal,4.55,.04,1.0);cyl(.1,.12,gold,4.9,.05,1.15);wire([[4.9,.1,1.15],[5.5,.35,.9],[6,.3,.2]],'#111111',.04);
 text('VTX',4.3,.75,60,20,14);pins('vtx',['RX','VID','5V','GND'],4.3,1.55);
 // зуммер
-cyl(.6,.5,black,-4.3,.1,1);cyl(.14,.02,std('#000000'),-4.3,.36,1);text('ЗУММЕР',-4.3,.25,90,20,13);pins('bz',['+','-'],-4.3,1.95);
+cyl(.6,.5,black,-4.3,.1,1);cyl(.14,.02,std('#000000'),-4.3,.36,1);text('ЗУММЕР',-4.3,1.7,90,20,13);pins('bz',['+','-'],-4.3,1.95);
 // регулятор 4-в-1
 bx(3.2,.14,1.9,std('#101413',.25,.5),0,-.08,4.3);
 for(let i=0;i<8;i++)bx(.28,.14,.34,black,-1.12+(i%4)*.75,.05,i<4?3.85:4.75);
@@ -108,9 +108,9 @@ pin('esc.cable','ШЛЕЙФ',0,3.5);pin('fc.cable','ШЛЕЙФ',0,2.85);bx(.6,.1
 // моторы
 [-4.9,-2.9,2.9,4.9].forEach((x,i)=>{const n='M'+(i+1);
  cyl(.5,.12,metal,x,-.11,5);cyl(.3,.34,std('#b56a2c',.8,.35),x,.1,5);for(let k=0;k<6;k++){const a=k*Math.PI/3;bx(.12,.36,.12,black,x+Math.cos(a)*.44,.12,5+Math.sin(a)*.44);}cyl(.47,.07,black,x,.33,5);cyl(.06,.3,metal,x,.46,5);
- pin('mot.'+n,'мотор '+n,x,4.15);pin('esc.'+n,n,[-1.9,-1.9,1.9,1.9][i],[4.75,3.85,3.85,4.75][i]);});
+ pin('mot.'+n,'мотор '+n,x,5.85);pin('esc.'+n,n,[-1.9,-1.9,1.9,1.9][i],[4.75,3.85,3.85,4.75][i]);});
 for(const pad of PADS){const [a,b]=P(pad.x,pad.y),m=mesh(new THREE.BoxGeometry(.14,.03,.24),gold.clone(),a,.015,b);m.userData={id:'fc.'+pad.n+pad.x,n:pad.n};hit.push(m);
- const below=pad.y===176||pad.y===515?-19:19;label(pad.n,pad.x,pad.y+below,26,14,pad.n.length>3?8:10);}
+ const below=pad.y===176||pad.y===515?-19:19;label(pad.n,pad.x,pad.y+below,26,17,pad.n.length>3?9:12);}
 // ---------- соединения ----------
 // [контакт устройства, контакт FC или ESC]
 const TASKS={
@@ -140,31 +140,47 @@ function why(a,b){
 }
 let first=null,errors=0,current='ELRS';const done=new Set(),wires=[];
 const total=Object.values(TASKS).flat().length;
-const glow=(m,c)=>{m.material.color.set(c||'#d9ad4a');m.material.emissive.set(c||'#000000');};
+const glow=(m,c)=>{m.material.color.set(c||'#d9ad4a');m.material.emissive.set(c||'#000000');m.scale.y=c?3:1;};
+const WHO={rx:'приёмника',cam:'камеры',vtx:'видеопередатчика',bz:'зуммера'};
+const todo=()=>TASKS[current].find(l=>!done.has(l[0]));
+const stepPin=()=>{const l=todo();return l&&hit.find(h=>h.userData.id===l[0]);};
+function goal(l){
+ if(l[0]==='fc.cable')return 'Соедини <b>ШЛЕЙФ</b> у контроллера с <b>ШЛЕЙФОМ</b> регулятора.';
+ const [dev,n]=l[0].split('.');
+ if(dev==='mot')return `Подключи <b>мотор ${n}</b> к выходу <b>${n}</b> на регуляторе.`;
+ return `Найди <b>${n}</b> ${WHO[dev]} (светится), нажми на него, потом на нужную площадку контроллера.`;
+}
 function panel(msg=''){
- const list=TASKS[current],k=list.filter(l=>done.has(l[0])).length;
- card.innerHTML=`<h2>${current}: ${k} из ${list.length}</h2>${NOTE[current]?`<p><i>${NOTE[current]}</i></p>`:''}${msg}<p>Всего ${done.size} из ${total}, ошибок: ${errors}</p>${done.size===total?'<p><b>Стенд собран!</b></p>':''}`;
+ const list=TASKS[current],k=list.filter(l=>done.has(l[0])).length,l=todo();
+ hit.forEach(h=>glow(h));const sp=stepPin();if(sp)glow(sp,'#4fd6c0');if(first)glow(first,'#ff4fd8');
+ card.innerHTML=`<h2>${current}: ${k} из ${list.length}</h2>${msg}<p class="step">${l?goal(l):'✅ Задание выполнено. Выбери следующее сверху.'}</p>${first?'<p>Первый контакт выбран. Нажми на второй.</p>':''}${NOTE[current]?`<p class="small">${NOTE[current]}</p>`:''}<p class="small">Всего проводов: ${done.size} из ${total}. Ошибок: ${errors}</p>${done.size===total?'<h2>Стенд собран!</h2>':''}`;
  [...tabs.children].forEach(b=>b.classList.toggle('on',b.textContent===current));}
-const info=d=>{const i=d.id.startsWith('fc.')&&INFO[d.n];return i?`<p><b>${d.n}</b>: ${i[0]}. ${i[1]}; ${i[2]}; ${i[3]}.</p>`:`<p><b>${d.n}</b> (${d.id.split('.')[0].toUpperCase()})</p>`;};
+const info=d=>{const i=d.id.startsWith('fc.')&&INFO[d.n];return i?`<p><b>${d.n}</b>: ${i[0]}. ${i[1]}; ${i[2]}; ${i[3]}.</p>`:'';};
+// камера подлетает к нужной части стола, чтобы подписи были крупными
+const VIEW={'ELRS':[1.9,-.6,8.5],'Камера':[-1.9,-.7,8.5],'VTX':[2,.3,8.5],'Зуммер':[-1.9,.9,8],'ESC и моторы':[0,3.7,11],'Весь стол':[0,1,14]};
+function look(name){const [x,z,dist]=VIEW[name],d=dist*Math.max(1,1.25/camera.aspect);controls.target.set(x,0,z);camera.position.set(x,d*.92,z+d*.4);controls.update();}
 function connect(f){
- const a=f.from.position,b=f.to.position,mid=[(a.x+b.x)/2,.7+wires.length%4*.18,(a.z+b.z)/2],d=f.from.n;
+ const a=f.from.position,b=f.to.position,mid=[(a.x+b.x)/2,.7+wires.length%4*.18,(a.z+b.z)/2],d=f.from.userData.n;
  const c=/^(G|GND|-)$/.test(d)?'#111111':d==='5V'||d==='+'?'#e5352b':/^(VID|Video)$/.test(d)?'#ffd21f':'#2f8cff';
  const many=f.l[0]==='fc.cable'?['#111','#e33','#aaa','#aaa','#aaa','#aaa','#28f','#2a4']:d.startsWith('мотор')?['#111','#111','#111']:[c];
  many.forEach((col,i)=>{const o=(i-(many.length-1)/2)*.06;wires.push(wire([[a.x+o,.04,a.z],[mid[0]+o,mid[1],mid[2]],[b.x+o,.04,b.z]],col));});
 }
 function choose(m){
- if(!first){first=m;glow(m,'#4fd6c0');panel(info(m.userData)+'<p>Теперь выбери второй контакт.</p>');return;}
- const a=first.userData,b=m.userData;glow(first);first=null;if(a===b)return panel();
+ if(!first){first=m;return panel(info(m.userData));}
+ const a=first.userData,b=m.userData;first=null;if(a===b)return panel();
  const f=find(a,b);
- if(!f){errors++;return panel(`<p style="color:#ff8f85"><b>Неверно.</b> ${why(a,b)}</p>`);}
+ if(!f){errors++;return panel(`<p class="bad"><b>Неверно.</b> ${why(a,b)}</p>`);}
  if(done.has(f.l[0]))return panel('<p>Этот провод уже есть.</p>');
- done.add(f.l[0]);current=f.task;const at=d=>hit.find(h=>h.userData===d);connect({l:f.l,from:at(f.from),to:at(f.to)});panel('<p style="color:#7ee2a8"><b>Верно!</b></p>');
+ const at=d=>hit.find(h=>h.userData===d);connect({l:f.l,from:at(f.from),to:at(f.to)});
+ done.add(f.l[0]);current=f.task;panel('<p class="ok"><b>Верно! Провод подключён.</b></p>');
 }
 function button(t,fn){const b=document.createElement('button');b.textContent=t;b.onclick=fn;tabs.append(b,' ');}
-for(const t of Object.keys(TASKS))button(t,()=>{current=t;panel();});
-button('Подсказка',()=>{const l=TASKS[current].find(l=>!done.has(l[0]));if(!l)return panel();
- const show=hit.filter(h=>h.userData.id===l[0]||key(h.userData)===l[1]);show.forEach(h=>glow(h,'#ff4fd8'));setTimeout(()=>show.forEach(h=>glow(h)),2500);});
-button('Снять провода',()=>{wires.splice(0).forEach(w=>{scene.remove(w);w.geometry.dispose();});done.clear();errors=0;if(first)glow(first);first=null;panel();});
+for(const t of Object.keys(TASKS))button(t,()=>{current=t;first=null;look(t);panel();});
+button('Весь стол',()=>look('Весь стол'));
+button('Подсказка',()=>{const l=todo();if(!l)return;
+ hit.filter(h=>h.userData.id===l[0]||key(h.userData)===l[1]).forEach(h=>glow(h,'#ff4fd8'));
+ card.insertAdjacentHTML('beforeend','<p>Нужные контакты подсвечены розовым.</p>');});
+button('Снять провода',()=>{wires.splice(0).forEach(w=>{scene.remove(w);w.geometry.dispose();});done.clear();errors=0;first=null;panel();});
 
 const ray=new THREE.Raycaster(),ptr=new THREE.Vector2();let start;
 canvas.addEventListener('pointerdown',e=>start=[e.clientX,e.clientY]);
@@ -172,7 +188,7 @@ canvas.addEventListener('pointerup',e=>{if(!start||Math.hypot(e.clientX-start[0]
  ptr.set(e.clientX/innerWidth*2-1,1-e.clientY/innerHeight*2);ray.setFromCamera(ptr,camera);
  const p=ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0,1,0),-.02),new THREE.Vector3());if(!p)return;
  const best=hit.map(m=>[Math.hypot(m.position.x-p.x,(m.position.z-p.z)*.7),m]).sort((a,b)=>a[0]-b[0])[0];if(best[0]<.2)choose(best[1]);});
-function resize(){renderer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();}
+function resize(){renderer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;if(innerWidth>900)camera.setViewOffset(innerWidth,innerHeight,-200,0,innerWidth,innerHeight);else camera.setViewOffset(innerWidth,innerHeight,0,innerHeight*.14,innerWidth,innerHeight);camera.updateProjectionMatrix();}
 addEventListener('resize',resize);resize();
-const d=camera.aspect<1?25:13;camera.position.set(0,d*.9,1+d*.43);panel();controls.update();
+look(current);panel();controls.update();
 renderer.setAnimationLoop(()=>{controls.update();renderer.render(scene,camera);});
