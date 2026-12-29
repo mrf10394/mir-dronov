@@ -29,10 +29,9 @@ function buildRoom(){
  box(scene,22,.28,20,M.floor,[0,-.18,0]);
  const grid=new THREE.GridHelper(22,44,0x596a6b,0x465456);grid.position.y=-.025;scene.add(grid);
  box(scene,22,7,.28,M.wall,[0,3.3,-7.8]);box(scene,.28,7,16,M.wall2,[-10.8,3.3,0]);box(scene,.28,7,16,M.wall2,[10.8,3.3,0]);
- box(scene,22,.22,16,M.dark,[0,6.85,0]);
+ // Open ceiling: keep the workshop roofless so the camera can orbit freely.
  // wall panels and upper girders
- for(let x=-9;x<=9;x+=3){box(scene,.12,6.8,.12,M.edge,[x,3.25,-7.6]);box(scene,.12,.12,15,M.edge,[x,6.45,0]);}
- for(let z=-6;z<=6;z+=3)box(scene,21,.1,.1,M.edge,[0,6.45,z]);
+ for(let x=-9;x<=9;x+=3){box(scene,.12,6.8,.12,M.edge,[x,3.25,-7.6]);}
  // long workshop windows on rear wall
  for(let x=-7.4;x<=4.6;x+=4){
    box(scene,3.1,1.75,.12,M.edge,[x,4.35,-7.58]);
