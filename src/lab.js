@@ -36,6 +36,11 @@ const INFO={
  'BZ+':['Плюс зуммера','5 В','питание зуммера','—','«+» зуммера'],'BZ-':['Минус зуммера (управляется FC)','коммутируется','управление','—','«−» зуммера'],
 };
 for(let i=5;i<9;i++)INFO['M'+i]=['Сигнал мотора '+i,'логика 3,3 В','управление мотором','—','для восьмимоторных аппаратов'];
+for(const corner of ['LED_TL','LED_TR','LED_BL','LED_BR']){
+ INFO[corner+'_G']=['Земля LED-разъёма','0 В','GND','—','GND адресной светодиодной ленты'];
+ INFO[corner+'_5V']=['Питание LED-разъёма','5 В','питание','—','5V ленты; проверь суммарный ток и допустимую нагрузку FC'];
+ INFO[corner+'_DIN']=['Сигнальный вход LED-разъёма','логика 5 В / совместимый сигнал','цифровой адресный LED','LED','DIN адресной ленты; направление сигнала — от FC к ленте'];
+}
 const canvas=document.getElementById('c'),card=document.getElementById('card'),tabs=document.getElementById('tabs');
 const renderer=new THREE.WebGLRenderer({canvas,antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.shadowMap.enabled=true;
 const scene=new THREE.Scene();scene.background=new THREE.Color('#0d1114');
