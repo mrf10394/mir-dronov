@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import './style.css';
 
 const $=id=>document.getElementById(id);
@@ -22,6 +23,8 @@ function material(c,m=0.25,r=.5){return new THREE.MeshStandardMaterial({color:c,
 function mesh(parent,geo,mat,pos=[0,0,0],rot=[0,0,0]){const o=new THREE.Mesh(geo,mat);o.position.set(...pos);o.rotation.set(...rot);o.castShadow=true;o.receiveShadow=true;parent.add(o);return o;}
 function box(parent,w,h,d,mat,pos,rot){return mesh(parent,new THREE.BoxGeometry(w,h,d),mat,pos,rot);}
 function cylinder(parent,r1,r2,h,mat,pos,segments=24,rot=[0,0,0]){return mesh(parent,new THREE.CylinderGeometry(r1,r2,h,segments),mat,pos,rot);}
+function roundedBox(parent,w,h,d,r,mat,pos){return mesh(parent,new RoundedBoxGeometry(w,h,d,4,r),mat,pos);}
+function beam(parent,a,b,r,mat,radial=10){const start=new THREE.Vector3(...a),end=new THREE.Vector3(...b),dir=end.clone().sub(start);const o=mesh(parent,new THREE.CylinderGeometry(r*.78,r,dir.length(),radial),mat,start.clone().add(end).multiplyScalar(.5).toArray());o.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),dir.normalize());return o;}
 function addTextPanel(parent,pos,w,h,label){box(parent,w,h,.035,M.dark,pos);box(parent,w-.08,.018,.012,M.teal,[pos[0],pos[1]+h*.32,pos[2]+.025]);}
 function buildRoom(){
  scene.background=new THREE.Color('#10191d');scene.fog=new THREE.Fog('#10191d',16,33);
@@ -77,12 +80,12 @@ function addSocket(id,pos,radius=.36){
 function buildDrone(){
  drone=new THREE.Group();scene.add(drone);
  // X carbon frame: laminated arms and center plates
- box(drone,2.95,.15,.25,M.carbon,[0,1.66,0],[0,Math.PI/4,0]);
- box(drone,2.95,.15,.25,M.carbon,[0,1.66,0],[0,-Math.PI/4,0]);
- box(drone,.9,.13,.86,M.edge,[0,1.72,0]);box(drone,.67,.08,.66,M.dark,[0,1.82,0]);
+ // Individually shaped carbon-fibre arms with tapered motor ends.
+ motorPos.forEach(([x,z])=>beam(drone,[0,1.66,0],[x*.91,1.66,z*.91],.115,M.carbon,8));
+ roundedBox(drone,.92,.13,.82,.13,M.edge,[0,1.72,0]);roundedBox(drone,.68,.075,.62,.1,M.dark,[0,1.82,0]);
  for(let x of [-.26,.26])for(let z of [-.26,.26])cylinder(drone,.035,.035,.24,M.metal,[x,1.94,z]);
  motorPos.forEach((p,i)=>{
-   const [x,z]=p;cylinder(drone,.31,.29,.12,M.edge,[x,1.73,z]);
+   const [x,z]=p;cylinder(drone,.34,.31,.12,M.edge,[x,1.73,z]);cylinder(drone,.25,.25,.045,M.dark,[x,1.81,z]);
    for(let j=0;j<4;j++){const a=j*Math.PI/2;cylinder(drone,.025,.025,.03,M.metal,[x+Math.cos(a)*.2,1.81,z+Math.sin(a)*.2],12);}
    addSocket('motor-'+i,[x,1.9,z],.4);
  });
@@ -94,32 +97,34 @@ function buildDrone(){
 }
 function makeMotor(i){
  const g=new THREE.Group(),[x,z]=motorPos[i];g.position.set(x,1.9,z);
- cylinder(g,.22,.2,.17,M.metal,[0,.09,0],32);cylinder(g,.18,.18,.075,M.dark,[0,.2,0],32);
- cylinder(g,.12,.12,.06,M.teal,[0,.26,0],24);cylinder(g,.045,.045,.035,M.gold,[0,.31,0],16);
+ cylinder(g,.245,.225,.19,M.metal,[0,.09,0],40);cylinder(g,.205,.205,.055,M.dark,[0,.205,0],40);
+ cylinder(g,.145,.145,.065,M.teal,[0,.26,0],32);cylinder(g,.07,.07,.045,M.gold,[0,.315,0],24);
+ cylinder(g,.035,.035,.12,M.metal,[0,.39,0],20);
  for(let k=0;k<12;k++){const a=k*Math.PI/6;box(g,.025,.018,.065,M.dark,[Math.cos(a)*.17,.09,Math.sin(a)*.17],[0,-a,0]);}
  drone.add(g);
 }
 function makeEsc(){
- const g=new THREE.Group();g.position.set(0,2.03,0);box(g,.7,.07,.66,M.dark,[0,0,0]);box(g,.58,.035,.54,M.green,[0,.05,0]);
+ const g=new THREE.Group();g.position.set(0,2.03,0);roundedBox(g,.7,.07,.66,.07,M.dark,[0,0,0]);roundedBox(g,.58,.035,.54,.045,M.green,[0,.05,0]);
  for(let i=0;i<8;i++)box(g,.09,.045,.075,M.metal,[-.22+(i%4)*.145,.09,-.17+Math.floor(i/4)*.32]);
  box(g,.18,.065,.13,M.gold,[0,.1,0]);drone.add(g);
 }
 function makeFC(){
- const g=new THREE.Group();g.position.set(0,2.25,0);box(g,.6,.055,.55,M.green,[0,0,0]);box(g,.2,.075,.19,M.dark,[0,.06,0]);box(g,.13,.02,.12,M.gold,[.16,.065,-.13]);
+ const g=new THREE.Group();g.position.set(0,2.25,0);roundedBox(g,.6,.055,.55,.06,M.green,[0,0,0]);roundedBox(g,.2,.075,.19,.035,M.dark,[0,.06,0]);box(g,.13,.02,.12,M.gold,[.16,.065,-.13]);
  for(let x of [-.24,.24])for(let z of [-.2,.2])cylinder(g,.035,.035,.07,M.metal,[x,.035,z],12);drone.add(g);
 }
 function makeBattery(){
- const g=new THREE.Group();g.position.set(0,2.69,-.08);box(g,.62,.34,1.12,M.gold,[0,0,0]);box(g,.64,.04,1.15,M.dark,[0,.18,0]);
+ const g=new THREE.Group();g.position.set(0,2.69,-.08);roundedBox(g,.62,.34,1.12,.11,M.gold,[0,0,0]);roundedBox(g,.64,.04,1.15,.04,M.dark,[0,.18,0]);
  for(let i=0;i<3;i++)box(g,.5,.015,.025,M.metal,[0,.205,-.32+i*.32]);
  const cable=mesh(g,new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(.2,.08,-.5),new THREE.Vector3(.42,.12,-.64),new THREE.Vector3(.42,.03,-.8)]),16,.025,8,false),material('#d44a3f',.1,.45));drone.add(g);
 }
 function makeReceiver(){
  const g=new THREE.Group();g.position.set(.66,2.23,.1);box(g,.3,.08,.22,M.dark,[0,0,0]);box(g,.19,.025,.14,M.green,[0,.055,0]);
- cylinder(g,.012,.012,.62,M.white,[.12,.34,0],8,[0,0,-.18]);cylinder(g,.025,.025,.05,M.gold,[.17,.65,0],12);drone.add(g);
+ cylinder(g,.012,.012,.62,M.metal,[.12,.34,0],8,[0,0,-.18]);cylinder(g,.025,.025,.05,M.gold,[.17,.65,0],12);drone.add(g);
 }
+function propellerBlade(){const sh=new THREE.Shape();sh.moveTo(.07,-.04);sh.quadraticCurveTo(.28,-.13,.53,-.075);sh.quadraticCurveTo(.62,-.015,.48,.045);sh.quadraticCurveTo(.25,.105,.07,.04);sh.closePath();return sh;}
 function makeProp(i){
- const g=new THREE.Group(),[x,z]=motorPos[i];g.position.set(x,2.23,z);cylinder(g,.115,.115,.045,M.teal,[0,0,0],24);
- for(let b=0;b<3;b++){const a=b*Math.PI*2/3;const blade=box(g,.56,.025,.105,M.teal,[Math.cos(a)*.28,.018,Math.sin(a)*.28]);blade.rotation.y=-a;}
+ const g=new THREE.Group(),[x,z]=motorPos[i];g.position.set(x,2.23,z);cylinder(g,.12,.12,.045,M.teal,[0,0,0],28);
+ for(let b=0;b<3;b++){const a=b*Math.PI*2/3;const blade=mesh(g,new THREE.ShapeGeometry(propellerBlade()),M.teal,[0,.025,0]);blade.rotation.y=-a;}
  drone.add(g);
 }
 function showToast(msg){const t=$('toast');t.textContent=msg;t.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove('show'),1900);}
@@ -169,7 +174,7 @@ function onPick(e){
 function init(){
  const host=$('world');scene=new THREE.Scene();camera=new THREE.PerspectiveCamera(48,1,.1,80);camera.position.set(8.7,7.2,10.5);
  renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.6));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;host.appendChild(renderer.domElement);
- controls=new OrbitControls(camera,renderer.domElement);controls.target.set(0,1.4,0);controls.enableDamping=true;controls.dampingFactor=.06;controls.minDistance=5.5;controls.maxDistance=18;controls.maxPolarAngle=1.42;controls.minPolarAngle=.48;
+ controls=new OrbitControls(camera,renderer.domElement);controls.target.set(0,1.35,0);controls.enableDamping=true;controls.dampingFactor=.065;controls.enablePan=false;controls.screenSpacePanning=false;controls.minDistance=7.2;controls.maxDistance=13.5;controls.maxPolarAngle=1.34;controls.minPolarAngle=.62;controls.update();
  scene.add(new THREE.HemisphereLight(0xc8e7e4,0x253137,1.7));const key=new THREE.DirectionalLight(0xffe6c6,3.1);key.position.set(-5,10,6);key.castShadow=true;key.shadow.mapSize.set(2048,2048);key.shadow.camera.left=-12;key.shadow.camera.right=12;key.shadow.camera.top=12;key.shadow.camera.bottom=-12;scene.add(key);
  const fill=new THREE.PointLight(0x20d6bd,26,18);fill.position.set(3,4,1);scene.add(fill);buildRoom();buildDrone();
  raycaster=new THREE.Raycaster();pointer=new THREE.Vector2();let down=null;
