@@ -124,7 +124,7 @@ function makeReceiver(){
 function propellerBlade(){const sh=new THREE.Shape();sh.moveTo(.07,-.04);sh.quadraticCurveTo(.28,-.13,.53,-.075);sh.quadraticCurveTo(.62,-.015,.48,.045);sh.quadraticCurveTo(.25,.105,.07,.04);sh.closePath();return sh;}
 function makeProp(i){
  const g=new THREE.Group(),[x,z]=motorPos[i];g.position.set(x,2.23,z);cylinder(g,.12,.12,.045,M.teal,[0,0,0],28);
- for(let b=0;b<3;b++){const a=b*Math.PI*2/3;const blade=mesh(g,new THREE.ShapeGeometry(propellerBlade()),M.teal,[0,.025,0]);blade.rotation.y=-a;}
+ for(let b=0;b<3;b++){const a=b*Math.PI*2/3;const blade=mesh(g,new THREE.ShapeGeometry(propellerBlade()),M.teal,[0,.025,0]);blade.rotation.x=-Math.PI/2;blade.rotation.y=-a;}
  drone.add(g);
 }
 function showToast(msg){const t=$('toast');t.textContent=msg;t.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove('show'),1900);}
