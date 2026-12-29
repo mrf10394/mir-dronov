@@ -37,6 +37,11 @@ const INFO={
 };
 for(let i=5;i<9;i++)INFO['M'+i]=['Сигнал мотора '+i,'логика 3,3 В','управление мотором','—','для восьмимоторных аппаратов'];
 for(const corner of ['LED_TL','LED_TR','LED_BL','LED_BR']){
+ INFO[corner+'_G']=['Контакт LED G','0 В','общая земля','—','GND адресной LED-ленты'];
+ INFO[corner+'_5V']=['Контакт LED 5V','5 В','питание','—','питание адресной LED-ленты; проверь допустимый ток'];
+ INFO[corner+'_DIN']=['Контакт LED DIN','цифровой сигнал','управление адресной LED-лентой','LED','сигнальный вход ленты; соблюдай направление DIN'];
+}
+for(const corner of ['LED_TL','LED_TR','LED_BL','LED_BR']){
  INFO[corner+'_G']=['Земля LED-разъёма','0 В','GND','—','GND адресной светодиодной ленты'];
  INFO[corner+'_5V']=['Питание LED-разъёма','5 В','питание','—','5V ленты; проверь суммарный ток и допустимую нагрузку FC'];
  INFO[corner+'_DIN']=['Сигнальный вход LED-разъёма','логика 5 В / совместимый сигнал','цифровой адресный LED','LED','DIN адресной ленты; направление сигнала — от FC к ленте'];
@@ -165,7 +170,7 @@ const TASKS={
  'ESC и моторы':[['fc.cable','esc.cable'],['mot.M1','esc.M1'],['mot.M2','esc.M2'],['mot.M3','esc.M3'],['mot.M4','esc.M4'],['bat.+','esc.+'],['bat.-','esc.-']],
 };
 const NOTE={'Камера':'Питание 5 В — учебное допущение: проверь паспорт своей Foxeer.','VTX':'Требует подтверждения: сверь питание и управление с инструкцией своей платы.','ESC и моторы':'Мотор подключается тремя проводами. Здесь они показаны одним действием.'};
-const FCN=new Set(PADS.map(p=>p.n));
+const FCN=new Set([...PADS.map(p=>p.n),...['LED_TL','LED_TR','LED_BL','LED_BR'].flatMap(c=>[c+'_G',c+'_5V',c+'_DIN'])]);
 const key=d=>d.id.startsWith('fc.')&&FCN.has(d.n)?d.n:d.id;
 function find(a,b){for(const [task,list] of Object.entries(TASKS))for(const l of list){
  if(l[0]===a.id&&l[1]===key(b))return{task,l,from:a,to:b};if(l[0]===b.id&&l[1]===key(a))return{task,l,from:b,to:a};}}
