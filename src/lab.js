@@ -36,25 +36,16 @@ const INFO={
  'BZ+':['Плюс зуммера','5 В','питание зуммера','—','«+» зуммера'],'BZ-':['Минус зуммера (управляется FC)','коммутируется','управление','—','«−» зуммера'],
 };
 for(let i=5;i<9;i++)INFO['M'+i]=['Сигнал мотора '+i,'логика 3,3 В','управление мотором','—','для восьмимоторных аппаратов'];
-const DEV={
- 'ELRS':[['T2','R2','4V5','G'],'RX приёмника → T2<br>TX приёмника → R2<br>5V → 4V5, G → G<br><b>TX всегда соединяется с RX.</b>'],
- 'Камера':[['CAM','CC','5V','G'],'Video → CAM, Menu → CC, GND → G, питание → 5V.<br><b>Проверь напряжение своей модели Foxeer по паспорту.</b>'],
- 'VTX':[['VTX','T1','5V','G'],'VID → VTX, RX (управление) → T1, 5V → 5V, GND → G.<br><b>Для вашей красной платы нужна её инструкция: на вашей картинке она подключена к другому FC через T3.</b>'],
- 'Зуммер':[['BZ+','BZ-'],'«+» → BZ+, «−» → BZ−.'],
- 'ESC':[[],'Регулятор подключается 8-жильным шлейфом снизу платы: GND, BAT, M1, M2, M3, M4, CUR, TEL. Моторы паяются к регулятору, по три провода на мотор. <b>Перед включением сверь порядок жил с обеими платами.</b>'],
-};
-const COLOR=n=>n==='G'?'#111':/V|BAT|BZ\+/.test(n)&&n!=='VTX'?'#e5352b':n==='CAM'||n==='VTX'?'#ffd21f':'#2f8cff';
-
 const canvas=document.getElementById('c'),card=document.getElementById('card'),tabs=document.getElementById('tabs');
 const renderer=new THREE.WebGLRenderer({canvas,antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.shadowMap.enabled=true;
 const scene=new THREE.Scene();scene.background=new THREE.Color('#0d1114');
 const camera=new THREE.PerspectiveCamera(40,1,.1,100);
-const controls=new OrbitControls(camera,canvas);controls.enableDamping=true;controls.minDistance=2;controls.maxDistance=16;controls.maxPolarAngle=1.35;
+const controls=new OrbitControls(camera,canvas);controls.enableDamping=true;controls.minDistance=2;controls.maxDistance=30;controls.target.set(0,0,1);controls.maxPolarAngle=1.35;
 const pm=new THREE.PMREMGenerator(renderer);scene.environment=pm.fromScene(new RoomEnvironment(),.04).texture;
 const sun=new THREE.DirectionalLight(0xffffff,1.6);sun.position.set(-4,8,3);sun.castShadow=true;scene.add(sun);
 const std=(color,metalness=.2,roughness=.5,o={})=>new THREE.MeshStandardMaterial({color,metalness,roughness,...o});
 function mesh(geo,mat,x,y,z){const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);m.castShadow=m.receiveShadow=true;scene.add(m);return m;}
-mesh(new THREE.BoxGeometry(14,.3,10),std('#50585e',.85,.42),0,-.55,0);
+mesh(new THREE.BoxGeometry(14,.3,11),std('#50585e',.85,.42),0,-.32,1);
 
 // контур платы и отверстия
 const HOLES=[[447,183],[757,183],[447,497],[757,497]];
@@ -83,25 +74,105 @@ for(let i=0;i<60;i++)chip(448+(i*47)%300,245+(i%3)*9+(i>29?218:0),9,5,.035,i%3?s
 label('SpeedyBee',600,472,150,30,20);label('F405 V3',690,398,90,24,16);label('▲',720,440,40,40,30);
 for(const h of HOLES){const [a,b]=P(...h),r=mesh(new THREE.TorusGeometry(.26,.04,10,32),gold,a,0,b);r.rotation.x=Math.PI/2;}
 
+// ---------- устройства ----------
+const cyl=(r,h,mat,x,y,z,n=28)=>mesh(new THREE.CylinderGeometry(r,r,h,n),mat,x,y,z);
+const bx=(w,h,d,mat,x,y,z)=>mesh(new THREE.BoxGeometry(w,h,d),mat,x,y,z);
+const text=(t,x,z,w=120,h=22,s=14,y=.02)=>{const m=label(t,x*100+602,z*100+340,w,h,s);m.position.y=y;return m;};
+const wire=(pts,color,r=.028)=>mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(p=>new THREE.Vector3(...p))),32,r,8),std(color,.1,.45),0,0,0);
+const black=std('#121416',.3,.45),red=std('#b8241c',.15,.4),yellow=std('#e0ab1b',.1,.5);
 const hit=[];
-for(const pad of PADS){const [a,b]=P(pad.x,pad.y),m=mesh(new THREE.BoxGeometry(.14,.03,.24),gold.clone(),a,.015,b);m.userData=pad;hit.push(m);
+function pin(id,n,x,z,tag=true){const m=bx(.18,.04,.26,gold.clone(),x,.02,z);m.userData={id,n};hit.push(m);if(tag)text(n,x,z+.25,32,14,n.length>3?8:10,.03);}
+const pins=(dev,list,x,z)=>list.forEach((n,i)=>pin(dev+'.'+n,n,x+(i-(list.length-1)/2)*.36,z));
+// камера Foxeer
+bx(1.1,.9,.7,black,-4.3,.3,-2.1);const lens=cyl(.42,.55,black,-4.3,.3,-2.7);lens.rotation.x=Math.PI/2;
+for(let i=0;i<24;i++){const a=i*Math.PI/12;bx(.06,.06,.18,black,-4.3+Math.cos(a)*.43,.3+Math.sin(a)*.43,-2.75);}
+const eye=mesh(new THREE.SphereGeometry(.3,32,16),std('#14304a',.9,.05),-4.3,.3,-2.94);eye.scale.z=.4;
+text('FOXEER',-4.3,-2.05,100,26,20,.76);bx(1.7,.08,.55,black,-4.3,-.08,-1.2);pins('cam',['5V','GND','Video','Menu'],-4.3,-1.2);
+// ELRS с T-антенной
+bx(1.5,.14,1.1,std('#101513',.2,.5),4.3,-.08,-1.4);bx(.42,.12,.42,black,4.15,.05,-1.65);bx(.3,.09,.18,metal,4.65,.04,-1.7);
+wire([[4.6,.1,-1.9],[4.6,.3,-2.5],[4.3,.15,-3.2]],'#111111',.035);bx(.5,.16,.24,black,4.3,.12,-3.25);const ant=cyl(.035,2.2,std('#eeeeee'),4.3,.12,-3.3);ant.rotation.z=Math.PI/2;
+text('ELRS 2.4G',4.3,-2.12,110,20,13);pins('rx',['5V','G','TX','RX'],4.3,-1.1);
+// VTX (красная плата)
+const hex=new THREE.Shape([[-1.25,0],[-.7,.65],[.7,.65],[1.25,0],[.7,-.65],[-.7,-.65]].map(p=>new THREE.Vector2(...p)));
+const vg=new THREE.ExtrudeGeometry(hex,{depth:.14,bevelEnabled:false});vg.rotateX(-Math.PI/2);mesh(vg,std('#b3251d',.2,.45),4.3,-.15,1.2);
+bx(.36,.1,.36,black,4.1,.04,1.05);bx(.26,.09,.18,metal,4.55,.04,1.0);cyl(.1,.12,gold,4.9,.05,1.15);wire([[4.9,.1,1.15],[5.5,.35,.9],[6,.3,.2]],'#111111',.04);
+text('VTX',4.3,.75,60,20,14);pins('vtx',['RX','VID','5V','GND'],4.3,1.55);
+// зуммер
+cyl(.6,.5,black,-4.3,.1,1);cyl(.14,.02,std('#000000'),-4.3,.36,1);text('ЗУММЕР',-4.3,.25,90,20,13);pins('bz',['+','-'],-4.3,1.95);
+// регулятор 4-в-1
+bx(3.2,.14,1.9,std('#101413',.25,.5),0,-.08,4.3);
+for(let i=0;i<8;i++)bx(.28,.14,.34,black,-1.12+(i%4)*.75,.05,i<4?3.85:4.75);
+for(const x of [-1.42,1.42])for(const z of [3.55,5.05])cyl(.13,.3,yellow,x,.05,z);
+text('BLS 50A 4-in-1',0,4.3,170,24,16);
+pin('esc.cable','ШЛЕЙФ',0,3.5);pin('fc.cable','ШЛЕЙФ',0,2.85);bx(.6,.1,.35,std('#eeeade'),0,-.08,2.85);text('разъём снизу FC',.95,2.85,100,16,9);
+// моторы
+[-4.9,-2.9,2.9,4.9].forEach((x,i)=>{const n='M'+(i+1);
+ cyl(.5,.12,metal,x,-.11,5);cyl(.3,.34,std('#b56a2c',.8,.35),x,.1,5);for(let k=0;k<6;k++){const a=k*Math.PI/3;bx(.12,.36,.12,black,x+Math.cos(a)*.44,.12,5+Math.sin(a)*.44);}cyl(.47,.07,black,x,.33,5);cyl(.06,.3,metal,x,.46,5);
+ pin('mot.'+n,'мотор '+n,x,4.15);pin('esc.'+n,n,[-1.9,-1.9,1.9,1.9][i],[4.75,3.85,3.85,4.75][i]);});
+for(const pad of PADS){const [a,b]=P(pad.x,pad.y),m=mesh(new THREE.BoxGeometry(.14,.03,.24),gold.clone(),a,.015,b);m.userData={id:'fc.'+pad.n+pad.x,n:pad.n};hit.push(m);
  const below=pad.y===176||pad.y===515?-19:19;label(pad.n,pad.x,pad.y+below,26,14,pad.n.length>3?8:10);}
-
-function paint(list,picked){for(const m of hit){const on=list?list.includes(m.userData.n):m===picked;m.material.color.set(on?COLOR(m.userData.n):'#d9ad4a');m.material.emissive.set(on?COLOR(m.userData.n):'#000');m.scale.y=on?3:1;}}
-function show(m){const n=m.userData.n,[what,volt,type,port,to]=INFO[n];paint(null,m);mark();
- card.innerHTML=`<h2>${n}</h2><p><b>Назначение:</b> ${what}</p><p><b>Напряжение:</b> ${volt}</p><p><b>Сигнал:</b> ${type}</p><p><b>UART:</b> ${port}</p><p><b>Подключают:</b> ${to}</p>`;}
-const mark=b=>[...tabs.children].forEach(x=>x.classList.toggle('on',x===b));
-for(const [name,[list,text]] of Object.entries(DEV)){const b=document.createElement('button');b.textContent=name;tabs.append(b,' ');
- b.onclick=()=>{mark(b);paint(list);card.innerHTML=`<h2>${name}</h2><p>${text}</p>`;};}
+// ---------- соединения ----------
+// [контакт устройства, контакт FC или ESC]
+const TASKS={
+ 'ELRS':[['rx.TX','R2'],['rx.RX','T2'],['rx.5V','4V5'],['rx.G','G']],
+ 'Камера':[['cam.Video','CAM'],['cam.Menu','CC'],['cam.5V','5V'],['cam.GND','G']],
+ 'VTX':[['vtx.VID','VTX'],['vtx.RX','T1'],['vtx.5V','5V'],['vtx.GND','G']],
+ 'Зуммер':[['bz.+','BZ+'],['bz.-','BZ-']],
+ 'ESC и моторы':[['fc.cable','esc.cable'],['mot.M1','esc.M1'],['mot.M2','esc.M2'],['mot.M3','esc.M3'],['mot.M4','esc.M4']],
+};
+const NOTE={'Камера':'Питание 5 В — учебное допущение: проверь паспорт своей Foxeer.','VTX':'Требует подтверждения: сверь питание и управление с инструкцией своей платы.','ESC и моторы':'Мотор подключается тремя проводами. Здесь они показаны одним действием.'};
+const FCN=new Set(PADS.map(p=>p.n));
+const key=d=>d.id.startsWith('fc.')&&FCN.has(d.n)?d.n:d.id;
+function find(a,b){for(const [task,list] of Object.entries(TASKS))for(const l of list){
+ if(l[0]===a.id&&l[1]===key(b))return{task,l,from:a,to:b};if(l[0]===b.id&&l[1]===key(a))return{task,l,from:b,to:a};}}
+function why(a,b){
+ const isFC=d=>d.id.startsWith('fc.')&&FCN.has(d.n);if(isFC(a))[a,b]=[b,a];
+ if(!isFC(b))return 'Эти два контакта не соединяются напрямую. Моторы идут к своим выходам регулятора, остальные устройства — к контроллеру.';
+ const d=a.n,f=b.n,dg=/^(G|GND)$/.test(d),dp=d==='5V'||d==='+';
+ if(f==='BAT')return 'BAT — полное напряжение аккумулятора, до 25,2 В. Учебное устройство может сгореть.';
+ if(dp&&f==='G'||dg&&/^(5V|4V5|3V3|9V)$/.test(f))return 'Плюс питания соединён с землёй: это короткое замыкание.';
+ if(dg)return 'GND подключается только к площадке G: без общего минуса сигнал не работает.';
+ if(dp&&f==='9V')return '9 В для контакта на 5 В слишком много.';
+ if(d==='TX'&&f[0]==='T'||d==='RX'&&f[0]==='R')return 'TX передаёт, RX принимает. Соединяй TX с RX, а RX с TX.';
+ if(a.id.startsWith('rx.')&&f==='SBUS')return 'SBUS — инвертированный вход. ELRS подключается к R2 и T2.';
+ if(f==='G')return 'Сигнал замкнут на землю: данные не пройдут.';
+ return `Контакт ${d} не соединяют с ${f}. ${INFO[f][0]}.`;
+}
+let first=null,errors=0,current='ELRS';const done=new Set(),wires=[];
+const total=Object.values(TASKS).flat().length;
+const glow=(m,c)=>{m.material.color.set(c||'#d9ad4a');m.material.emissive.set(c||'#000000');};
+function panel(msg=''){
+ const list=TASKS[current],k=list.filter(l=>done.has(l[0])).length;
+ card.innerHTML=`<h2>${current}: ${k} из ${list.length}</h2>${NOTE[current]?`<p><i>${NOTE[current]}</i></p>`:''}${msg}<p>Всего ${done.size} из ${total}, ошибок: ${errors}</p>${done.size===total?'<p><b>Стенд собран!</b></p>':''}`;
+ [...tabs.children].forEach(b=>b.classList.toggle('on',b.textContent===current));}
+const info=d=>{const i=d.id.startsWith('fc.')&&INFO[d.n];return i?`<p><b>${d.n}</b>: ${i[0]}. ${i[1]}; ${i[2]}; ${i[3]}.</p>`:`<p><b>${d.n}</b> (${d.id.split('.')[0].toUpperCase()})</p>`;};
+function connect(f){
+ const a=f.from.position,b=f.to.position,mid=[(a.x+b.x)/2,.7+wires.length%4*.18,(a.z+b.z)/2],d=f.from.n;
+ const c=/^(G|GND|-)$/.test(d)?'#111111':d==='5V'||d==='+'?'#e5352b':/^(VID|Video)$/.test(d)?'#ffd21f':'#2f8cff';
+ const many=f.l[0]==='fc.cable'?['#111','#e33','#aaa','#aaa','#aaa','#aaa','#28f','#2a4']:d.startsWith('мотор')?['#111','#111','#111']:[c];
+ many.forEach((col,i)=>{const o=(i-(many.length-1)/2)*.06;wires.push(wire([[a.x+o,.04,a.z],[mid[0]+o,mid[1],mid[2]],[b.x+o,.04,b.z]],col));});
+}
+function choose(m){
+ if(!first){first=m;glow(m,'#4fd6c0');panel(info(m.userData)+'<p>Теперь выбери второй контакт.</p>');return;}
+ const a=first.userData,b=m.userData;glow(first);first=null;if(a===b)return panel();
+ const f=find(a,b);
+ if(!f){errors++;return panel(`<p style="color:#ff8f85"><b>Неверно.</b> ${why(a,b)}</p>`);}
+ if(done.has(f.l[0]))return panel('<p>Этот провод уже есть.</p>');
+ done.add(f.l[0]);current=f.task;const at=d=>hit.find(h=>h.userData===d);connect({l:f.l,from:at(f.from),to:at(f.to)});panel('<p style="color:#7ee2a8"><b>Верно!</b></p>');
+}
+function button(t,fn){const b=document.createElement('button');b.textContent=t;b.onclick=fn;tabs.append(b,' ');}
+for(const t of Object.keys(TASKS))button(t,()=>{current=t;panel();});
+button('Подсказка',()=>{const l=TASKS[current].find(l=>!done.has(l[0]));if(!l)return panel();
+ const show=hit.filter(h=>h.userData.id===l[0]||key(h.userData)===l[1]);show.forEach(h=>glow(h,'#ff4fd8'));setTimeout(()=>show.forEach(h=>glow(h)),2500);});
+button('Снять провода',()=>{wires.splice(0).forEach(w=>{scene.remove(w);w.geometry.dispose();});done.clear();errors=0;if(first)glow(first);first=null;panel();});
 
 const ray=new THREE.Raycaster(),ptr=new THREE.Vector2();let start;
 canvas.addEventListener('pointerdown',e=>start=[e.clientX,e.clientY]);
 canvas.addEventListener('pointerup',e=>{if(!start||Math.hypot(e.clientX-start[0],e.clientY-start[1])>8)return;
  ptr.set(e.clientX/innerWidth*2-1,1-e.clientY/innerHeight*2);ray.setFromCamera(ptr,camera);
- // ближайшая площадка в плоскости платы: удобно попадать пальцем
  const p=ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0,1,0),-.02),new THREE.Vector3());if(!p)return;
- const best=hit.map(m=>[Math.hypot(m.position.x-p.x,(m.position.z-p.z)*.6),m]).sort((a,b)=>a[0]-b[0])[0];if(best[0]<.17)show(best[1]);});
+ const best=hit.map(m=>[Math.hypot(m.position.x-p.x,(m.position.z-p.z)*.7),m]).sort((a,b)=>a[0]-b[0])[0];if(best[0]<.2)choose(best[1]);});
 function resize(){renderer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();}
 addEventListener('resize',resize);resize();
-const d=camera.aspect<1?14:8;camera.position.set(0,d*.9,d*.43);controls.update();
+const d=camera.aspect<1?25:13;camera.position.set(0,d*.9,1+d*.43);panel();controls.update();
 renderer.setAnimationLoop(()=>{controls.update();renderer.render(scene,camera);});
