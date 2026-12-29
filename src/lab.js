@@ -132,32 +132,28 @@ for(const s of [-1,1])wire([[s*.1,.1,EZ+1.95],[s*.38,.04,EZ+1.62]],'#b8bcc0',.02
 for(const pad of PADS){const [a,b]=P(pad.x,pad.y),m=mesh(new THREE.BoxGeometry(.14,.03,.24),gold.clone(),a,.015,b);m.userData={id:'fc.'+pad.n+pad.x,n:pad.n};hit.push(m);
  const below=pad.y===176||pad.y===515?-19:19;label(pad.n,pad.x,pad.y+below,26,17,pad.n.length>3?9:12);}
 
-// Четыре реальные LED-площадки вокруг монтажных отверстий FC.
-// Положение повторяет разметку на предоставленном пользователем виде платы.
-// Порядок контактов слева направо: G / 5V / DIN.
+// Четыре LED-группы размещены дугой ВОКРУГ монтажных отверстий,
+// на золотистой периферийной зоне платы, как на референсе пользователя.
+// Каждая площадка — маленький круглый контакт с медным кольцом.
+// Порядок контактов указан на шелкографии рядом с каждой группой: G / 5V / DIN.
 const LED_CORNERS=[
- {id:'LED_TL',x:478,y:235,side:'top'},
- {id:'LED_TR',x:724,y:235,side:'top'},
- {id:'LED_BL',x:478,y:470,side:'bottom'},
- {id:'LED_BR',x:724,y:470,side:'bottom'}
+ // отверстие FC V3: координаты из контура этой модели; контакты идут по внешней дуге
+ {id:'LED_TL',hole:[447,183],pads:[ [422,166,'G'],[416,183,'5V'],[422,200,'DIN'] ]},
+ {id:'LED_TR',hole:[757,183],pads:[ [782,166,'G'],[788,183,'5V'],[782,200,'DIN'] ]},
+ {id:'LED_BL',hole:[447,497],pads:[ [422,480,'G'],[416,497,'5V'],[422,514,'DIN'] ]},
+ {id:'LED_BR',hole:[757,497],pads:[ [782,480,'G'],[788,497,'5V'],[782,514,'DIN'] ]}
 ];
-const ledCopper=std('#d9ad4a',.94,.25);
-const ledHole=std('#101614',.12,.8);
+const ledCopper=std('#d9ad4a',.96,.24),ledBore=std('#101614',.12,.8);
 for(const corner of LED_CORNERS){
- const names=['G','5V','DIN'];
- const offsets=[-15,0,15];
- // Компактные круглые площадки с кольцом меди и открытым центром,
- // вместо крупных прямоугольников и декоративных колец вокруг них.
- names.forEach((name,i)=>{
-  const px=corner.x+offsets[i],py=corner.y;
+ for(const [px,py,name] of corner.pads){
   const [a,b]=P(px,py);
-  const pad=cyl(.061,.026,ledCopper,a,.018,b,24);
-  const bore=cyl(.025,.029,ledHole,a,.034,b,20);
-  pad.userData={id:'fc.'+corner.id+'_'+name,n:corner.id+'_'+name,display:name,kind:'addressable-led'};
+  // Маленькая открытая круглая медная площадка — не разъём и не LED-индикатор.
+  const pad=cyl(.052,.025,ledCopper,a,.022,b,24);
+  cyl(.023,.028,ledBore,a,.037,b,20);
+  pad.userData={id:'fc.'+corner.id+'_'+name,n:corner.id+'_'+name,display:name,kind:'led-strip-pad'};
   hit.push(pad);
-  label(name,px,py+(corner.side==='top'?18:-18),22,14,9);
- });
- label('LED',corner.x,corner.y+(corner.side==='top'?35:-35),38,15,9,'#66e4d1');
+  label(name,px,py+(py<340?-10:10),18,13,8);
+ }
 }
 // ---------- соединения ----------
 // [контакт устройства, контакт FC или ESC]
