@@ -2,170 +2,184 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import './style.css';
 
-const catalog = [
-  {id:'motors',name:'Бесколлекторные моторы',short:'МОТОРЫ',mass:31,weight:'4 × 31 г',icon:'◉',desc:'Четыре мотора создают тягу и управляют движением квадрокоптера. Установи по одному на каждый луч.',chips:['2207','1750 KV','4 шт.'],slots:['motor-0','motor-1','motor-2','motor-3']},
-  {id:'esc',name:'Регулятор скорости 4-в-1',short:'ESC',mass:14,weight:'14 г',icon:'▦',desc:'Силовая плата распределяет питание и управляет оборотами четырёх моторов. Устанавливается в центральный стек.',chips:['4-in-1','4 канала','30×30 мм'],slots:['esc']},
-  {id:'fc',name:'Полётный контроллер',short:'FC',mass:8,weight:'8 г',icon:'▣',desc:'Мозг дрона: считывает гироскоп, принимает команды пилота и рассчитывает управление моторами.',chips:['F7','гироскоп','30×30 мм'],slots:['fc']},
-  {id:'battery',name:'Аккумулятор',short:'БАТАРЕЯ',mass:180,weight:'180 г',icon:'▰',desc:'Источник энергии. Выбери 4S или 6S: напряжение и масса батареи будут влиять на будущую модель полёта.',chips:['6S','1300 mAh','22,2 В'],slots:['battery']},
-  {id:'receiver',name:'Приёмник ExpressLRS',short:'ПРИЁМНИК',mass:2,weight:'2 г',icon:'⌁',desc:'Принимает команды с аппаратуры управления по радиопротоколу ExpressLRS. Антенна должна быть установлена отдельно от силовой части.',chips:['ELRS','2.4 GHz','2 г'],slots:['receiver']},
-  {id:'props',name:'Пропеллеры',short:'ПРОПЕЛЛЕРЫ',mass:4.5,weight:'4 × 4,5 г',icon:'✣',desc:'Преобразуют вращение моторов в тягу. В этой сборке используются четыре трёхлопастных пропеллера диаметром 5 дюймов.',chips:['5 дюймов','3 лопасти','4 шт.'],slots:['prop-0','prop-1','prop-2','prop-3']}
-];
-const slotState = Object.fromEntries(catalog.map(p=>[p.id,[]]));
-const state = {selected:null,installed:new Set(['frame']),slotState,dragging:false};
 const $=id=>document.getElementById(id);
-let scene,camera,renderer,controls,drone,raycaster,pointer,slotMeshes=[],slotRings=[],partsGroup;
-const motorPos=[[-1.28,0,-1.28],[1.28,0,-1.28],[-1.28,0,1.28],[1.28,0,1.28]];
-const mat=(color,metalness=.35,roughness=.42)=>new THREE.MeshStandardMaterial({color,metalness,roughness});
-const mats={carbon:mat('#202d36',.82,.29),carbonEdge:mat('#465762',.72,.3),teal:mat('#18cdb7',.5,.27),silver:mat('#9eabb3',.86,.22),dark:mat('#111920',.55,.35),gold:mat('#d6a34d',.5,.34),board:mat('#174b46',.55,.4),white:mat('#d7e0e2',.55,.3)};
-function addMesh(parent,geometry,material,position,rotation){const m=new THREE.Mesh(geometry,material);m.position.set(...position);if(rotation)m.rotation.set(...rotation);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m;}
-function addSlot(id,position,radius=.32){const hit=new THREE.Mesh(new THREE.CylinderGeometry(radius,radius,.16,24),new THREE.MeshBasicMaterial({transparent:true,opacity:0.001,depthWrite:false}));hit.position.set(...position);hit.userData.slot=id;drone.add(hit);slotMeshes.push(hit);const ring=new THREE.Mesh(new THREE.TorusGeometry(radius*.76,.018,8,36),new THREE.MeshBasicMaterial({color:0x20d6bd,transparent:true,opacity:.08}));ring.rotation.x=Math.PI/2;ring.position.set(position[0],position[1]+.1,position[2]);drone.add(ring);slotRings.push({id,mesh:ring});}
-function buildFrame(){
-  // True X-shaped carbon frame with four arms, center plates and motor pads.
-  const arm=new THREE.BoxGeometry(2.15,.13,.24);
-  addMesh(drone,arm,mats.carbon,[0,.05,0],[0,0,Math.PI/4]);
-  addMesh(drone,arm,mats.carbon,[0,.05,0],[0,0,-Math.PI/4]);
-  addMesh(drone,new THREE.BoxGeometry(.83,.16,.78),mats.carbonEdge,[0,.13,0]);
-  addMesh(drone,new THREE.BoxGeometry(.62,.07,.58),mats.dark,[0,.25,0]);
-  motorPos.forEach((p,i)=>{
-    const x=p[0],z=p[2];
-    addMesh(drone,new THREE.CylinderGeometry(.28,.3,.1,32),mats.carbonEdge,[x,.08,z]);
-    for(let s=0;s<4;s++){const a=s*Math.PI/2;addMesh(drone,new THREE.CylinderGeometry(.025,.025,.025,12),mats.silver,[x+Math.cos(a)*.19,.14,z+Math.sin(a)*.19]);}
-    addSlot('motor-'+i,[x,.18,z],.37);
-  });
-  // Stack mounting posts
-  for(const x of [-.22,.22])for(const z of [-.22,.22])addMesh(drone,new THREE.CylinderGeometry(.035,.035,.28,12),mats.silver,[x,.28,z]);
-  addSlot('esc',[0,.36,0],.48);addSlot('fc',[0,.54,0],.48);
-  addSlot('battery',[0,.83,-.06],.57);addSlot('receiver',[.56,.55,.16],.3);
-  motorPos.forEach((p,i)=>addSlot('prop-'+i,[p[0],.55,p[2]],.48));
+const catalog=[
+ {id:'motors',name:'Моторы 2207',meta:'4 × 1750 KV · 31 г',icon:'◉',desc:'Четыре бесколлекторных мотора. Устанавливаются на лучи рамы.',slots:['motor-0','motor-1','motor-2','motor-3']},
+ {id:'esc',name:'Регулятор 4-в-1',meta:'45 A · 14 г',icon:'▦',desc:'Силовая плата управляет оборотами каждого мотора.',slots:['esc']},
+ {id:'fc',name:'Полётный контроллер',meta:'F7 · 8 г',icon:'▣',desc:'Мозг квадрокоптера: гироскоп, управление и обработка команд.',slots:['fc']},
+ {id:'battery',name:'Аккумулятор 6S',meta:'1300 mAh · 22,2 В',icon:'▰',desc:'Источник энергии. Масса и напряжение батареи повлияют на поведение аппарата.',slots:['battery']},
+ {id:'receiver',name:'Приёмник ELRS',meta:'2.4 GHz · 2 г',icon:'⌁',desc:'Принимает команды с аппаратуры пилота по ExpressLRS.',slots:['receiver']},
+ {id:'props',name:'Пропеллеры 5×3',meta:'3 лопасти · 4 × 4,5 г',icon:'✣',desc:'Четыре пропеллера преобразуют вращение моторов в тягу.',slots:['prop-0','prop-1','prop-2','prop-3']}
+];
+const installed=new Set(['frame']);let selected=null,scene,camera,renderer,controls,drone,raycaster,pointer,targets=[],rings=[],preview=null,toastTimer=0;
+const motorPos=[[-1.28,-1.28],[1.28,-1.28],[-1.28,1.28],[1.28,1.28]];
+const M={
+ carbon:material('#202a30',.82,.3),edge:material('#64747a',.72,.27),dark:material('#11191d',.5,.4),metal:material('#a7b1b2',.9,.2),
+ teal:material('#16cbb5',.48,.28),green:material('#1e6158',.5,.36),gold:material('#c89a4e',.58,.3),rubber:material('#111719',.05,.8),
+ wall:material('#27353a',.3,.75),wall2:material('#1a282d',.35,.7),floor:material('#303b3e',.2,.82),glass:new THREE.MeshStandardMaterial({color:'#3c8790',metalness:.15,roughness:.2,transparent:true,opacity:.38})
+};
+function material(c,m=0.25,r=.5){return new THREE.MeshStandardMaterial({color:c,metalness:m,roughness:r});}
+function mesh(parent,geo,mat,pos=[0,0,0],rot=[0,0,0]){const o=new THREE.Mesh(geo,mat);o.position.set(...pos);o.rotation.set(...rot);o.castShadow=true;o.receiveShadow=true;parent.add(o);return o;}
+function box(parent,w,h,d,mat,pos,rot){return mesh(parent,new THREE.BoxGeometry(w,h,d),mat,pos,rot);}
+function cylinder(parent,r1,r2,h,mat,pos,segments=24,rot=[0,0,0]){return mesh(parent,new THREE.CylinderGeometry(r1,r2,h,segments),mat,pos,rot);}
+function addTextPanel(parent,pos,w,h,label){box(parent,w,h,.035,M.dark,pos);box(parent,w-.08,.018,.012,M.teal,[pos[0],pos[1]+h*.32,pos[2]+.025]);}
+function buildRoom(){
+ scene.background=new THREE.Color('#10191d');scene.fog=new THREE.Fog('#10191d',16,33);
+ // industrial concrete floor and wall shell
+ box(scene,22,.28,20,M.floor,[0,-.18,0]);
+ const grid=new THREE.GridHelper(22,44,0x596a6b,0x465456);grid.position.y=-.025;scene.add(grid);
+ box(scene,22,7,.28,M.wall,[0,3.3,-7.8]);box(scene,.28,7,16,M.wall2,[-10.8,3.3,0]);box(scene,.28,7,16,M.wall2,[10.8,3.3,0]);
+ box(scene,22,.22,16,M.dark,[0,6.85,0]);
+ // wall panels and upper girders
+ for(let x=-9;x<=9;x+=3){box(scene,.12,6.8,.12,M.edge,[x,3.25,-7.6]);box(scene,.12,.12,15,M.edge,[x,6.45,0]);}
+ for(let z=-6;z<=6;z+=3)box(scene,21,.1,.1,M.edge,[0,6.45,z]);
+ // long workshop windows on rear wall
+ for(let x=-7.4;x<=4.6;x+=4){
+   box(scene,3.1,1.75,.12,M.edge,[x,4.35,-7.58]);
+   box(scene,2.88,1.53,.04,M.glass,[x,4.35,-7.49]);
+   box(scene,.055,1.5,.05,M.metal,[x,4.35,-7.44]);box(scene,2.85,.055,.05,M.metal,[x,4.35,-7.44]);
+ }
+ // rear work-zone sign
+ box(scene,3.6,.65,.14,M.dark,[0,6.1,-7.55]);box(scene,2.7,.035,.03,M.teal,[0,6.1,-7.45]);
+ // industrial lamps
+ for(let x of [-6,-2,2,6]){box(scene,1.7,.12,.48,M.metal,[x,6.3,-1]);const light=new THREE.PointLight(0xc8f4ed,38,10,2);light.position.set(x,5.9,-1);scene.add(light);box(scene,1.45,.035,.32,material('#d5fff4',.1,.22),[x,6.22,-1]);}
+ // tool cabinets
+ for(let x of [-8.7,8.7]){box(scene,1.25,2.2,1.1,M.dark,[x,1.1,-4.9]);for(let y of [.5,1.05,1.6]){box(scene,1.08,.035,.025,M.edge,[x,y,-4.32]);cylinder(scene,.035,.035,.08,M.teal,[x+.38,y+.12,-4.28],12,[Math.PI/2,0,0]);}}
+ // shelves on rear wall with visible components
+ buildShelf(-7.3,-5.7);buildShelf(7.25,-5.7);
+ // workshop table, legs, drawer units
+ box(scene,6.2,.18,3.5,M.edge,[0,1.18,0]);box(scene,6.05,.07,3.35,M.dark,[0,1.29,0]);
+ for(let x of [-2.7,2.7])for(let z of [-1.4,1.4])box(scene,.14,1.15,.14,M.dark,[x,.58,z]);
+ for(let x of [-1.8,-.6,.6,1.8]){box(scene,.75,.22,.025,M.edge,[x,.8,1.78]);cylinder(scene,.04,.04,.05,M.metal,[x,.81,1.82],12,[Math.PI/2,0,0]);}
+ // anti-static mat
+ box(scene,4.9,.025,2.45,material('#173b3b',.05,.9),[0,1.4,0]);
+ // soldering station and tool rack
+ box(scene,.95,.52,.65,M.dark,[-2.25,1.58,-.8]);box(scene,.72,.035,.45,M.green,[-2.25,1.86,-.8]);
+ cylinder(scene,.12,.12,.12,M.gold,[-2.25,1.95,-.8]);
+ // soldering iron stand
+ cylinder(scene,.17,.2,.08,M.edge,[2.25,1.46,-.85]);cylinder(scene,.025,.025,.8,M.metal,[2.25,1.85,-.85],12,[0,0,-.35]);
+ // parts trays
+ for(let i=0;i<4;i++){box(scene,.65,.08,.52,M.dark,[-2.3+i*1.52,1.48,1.03]);for(let j=0;j<4;j++)cylinder(scene,.045,.045,.035,i%2?M.gold:M.metal,[-2.52+i*1.52+(j%2)*.22,1.55, .91+Math.floor(j/2)*.2],12);}
+ // floor markings
+ for(let x=-4;x<=4;x+=2)box(scene,.035,.008,1.2,M.gold,[x,.002,-3.4]);
 }
-function makeMotor(index){
-  const g=new THREE.Group(),p=motorPos[index];g.position.set(p[0],.18,p[2]);
-  addMesh(g,new THREE.CylinderGeometry(.205,.22,.17,32),mats.silver,[0,.08,0]);
-  addMesh(g,new THREE.CylinderGeometry(.16,.16,.075,32),mats.dark,[0,.18,0]);
-  addMesh(g,new THREE.CylinderGeometry(.105,.105,.055,24),mats.teal,[0,.225,0]);
-  addMesh(g,new THREE.CylinderGeometry(.045,.045,.025,16),mats.gold,[0,.265,0]);
-  for(let i=0;i<12;i++){const a=i*Math.PI/6;addMesh(g,new THREE.BoxGeometry(.025,.012,.07),mats.dark,[Math.cos(a)*.17,.08,Math.sin(a)*.17],[0,-a,0]);}
-  drone.add(g);
+function buildShelf(x,z){
+ box(scene,2.15,2.7,.85,M.dark,[x,1.55,z]);
+ for(let y of [.35,1.2,2.05]){box(scene,2.2,.08,1,M.edge,[x,y,z]);for(let dx of [-.95,.95])box(scene,.08,.82,.85,M.edge,[x+dx,y+.4,z]);}
+ // visible component silhouettes on shelves
+ for(let i=0;i<3;i++){cylinder(scene,.2,.2,.12,M.metal,[x-.65+i*.62,.53,z-.12]);cylinder(scene,.09,.09,.08,M.dark,[x-.65+i*.62,.64,z-.12]);}
+ box(scene,.48,.12,.4,M.gold,[x-.5,1.35,z-.12]);box(scene,.4,.12,.4,M.green,[x+.35,1.35,z-.12]);
+ for(let i=0;i<4;i++)box(scene,.14,.08,.14,M.edge,[x-.65+i*.42,2.2,z-.12]);
+}
+function addSocket(id,pos,radius=.36){
+ const hit=new THREE.Mesh(new THREE.CylinderGeometry(radius,radius,.24,28),new THREE.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false}));hit.position.set(...pos);hit.userData.slot=id;drone.add(hit);targets.push(hit);
+ const ring=new THREE.Mesh(new THREE.TorusGeometry(radius*.76,.018,8,40),new THREE.MeshBasicMaterial({color:0x28f0d0,transparent:true,opacity:.025}));ring.rotation.x=Math.PI/2;ring.position.set(pos[0],pos[1]+.13,pos[2]);drone.add(ring);rings.push({id,ring});
+}
+function buildDrone(){
+ drone=new THREE.Group();scene.add(drone);
+ // X carbon frame: laminated arms and center plates
+ box(drone,2.95,.15,.25,M.carbon,[0,1.66,0],[0,Math.PI/4,0]);
+ box(drone,2.95,.15,.25,M.carbon,[0,1.66,0],[0,-Math.PI/4,0]);
+ box(drone,.9,.13,.86,M.edge,[0,1.72,0]);box(drone,.67,.08,.66,M.dark,[0,1.82,0]);
+ for(let x of [-.26,.26])for(let z of [-.26,.26])cylinder(drone,.035,.035,.24,M.metal,[x,1.94,z]);
+ motorPos.forEach((p,i)=>{
+   const [x,z]=p;cylinder(drone,.31,.29,.12,M.edge,[x,1.73,z]);
+   for(let j=0;j<4;j++){const a=j*Math.PI/2;cylinder(drone,.025,.025,.03,M.metal,[x+Math.cos(a)*.2,1.81,z+Math.sin(a)*.2],12);}
+   addSocket('motor-'+i,[x,1.9,z],.4);
+ });
+ addSocket('esc',[0,2.03,0],.49);addSocket('fc',[0,2.25,0],.49);
+ addSocket('battery',[0,2.68,-.08],.61);addSocket('receiver',[.66,2.23,.1],.32);
+ motorPos.forEach((p,i)=>addSocket('prop-'+i,[p[0],2.22,p[1]],.49));
+ // carbon arm chamfer-like braces and visible frame hardware
+ for(let x of [-.3,.3])for(let z of [-.3,.3])cylinder(drone,.028,.028,.07,M.gold,[x,1.84,z],12);
+}
+function makeMotor(i){
+ const g=new THREE.Group(),[x,z]=motorPos[i];g.position.set(x,1.9,z);
+ cylinder(g,.22,.2,.17,M.metal,[0,.09,0],32);cylinder(g,.18,.18,.075,M.dark,[0,.2,0],32);
+ cylinder(g,.12,.12,.06,M.teal,[0,.26,0],24);cylinder(g,.045,.045,.035,M.gold,[0,.31,0],16);
+ for(let k=0;k<12;k++){const a=k*Math.PI/6;box(g,.025,.018,.065,M.dark,[Math.cos(a)*.17,.09,Math.sin(a)*.17],[0,-a,0]);}
+ drone.add(g);
 }
 function makeEsc(){
-  const g=new THREE.Group();g.position.set(0,.37,0);
-  addMesh(g,new THREE.BoxGeometry(.66,.075,.62),mats.dark,[0,0,0]);
-  addMesh(g,new THREE.BoxGeometry(.54,.025,.5),mats.board,[0,.05,0]);
-  for(let i=0;i<8;i++)addMesh(g,new THREE.BoxGeometry(.08,.035,.07),mats.silver,[-.21+(i%4)*.14,.085,-.14+Math.floor(i/4)*.28]);
-  addMesh(g,new THREE.BoxGeometry(.18,.06,.12),mats.gold,[0,.09,.02]);drone.add(g);
+ const g=new THREE.Group();g.position.set(0,2.03,0);box(g,.7,.07,.66,M.dark,[0,0,0]);box(g,.58,.035,.54,M.green,[0,.05,0]);
+ for(let i=0;i<8;i++)box(g,.09,.045,.075,M.metal,[-.22+(i%4)*.145,.09,-.17+Math.floor(i/4)*.32]);
+ box(g,.18,.065,.13,M.gold,[0,.1,0]);drone.add(g);
 }
 function makeFC(){
-  const g=new THREE.Group();g.position.set(0,.55,0);
-  addMesh(g,new THREE.BoxGeometry(.57,.055,.52),mats.board,[0,0,0]);
-  addMesh(g,new THREE.BoxGeometry(.2,.07,.18),mats.dark,[0,.055,0]);
-  addMesh(g,new THREE.BoxGeometry(.12,.018,.12),mats.gold,[.13,.06,-.12]);
-  for(const x of [-.22,.22])for(const z of [-.19,.19])addMesh(g,new THREE.CylinderGeometry(.035,.035,.07,12),mats.silver,[x,.04,z]);
-  drone.add(g);
+ const g=new THREE.Group();g.position.set(0,2.25,0);box(g,.6,.055,.55,M.green,[0,0,0]);box(g,.2,.075,.19,M.dark,[0,.06,0]);box(g,.13,.02,.12,M.gold,[.16,.065,-.13]);
+ for(let x of [-.24,.24])for(let z of [-.2,.2])cylinder(g,.035,.035,.07,M.metal,[x,.035,z],12);drone.add(g);
 }
 function makeBattery(){
-  const g=new THREE.Group();g.position.set(0,.86,-.05);
-  addMesh(g,new THREE.BoxGeometry(.55,.34,1.08),mats.gold,[0,0,0]);
-  addMesh(g,new THREE.BoxGeometry(.57,.045,1.12),mats.dark,[0,.17,0]);
-  for(let i=0;i<3;i++)addMesh(g,new THREE.BoxGeometry(.48,.012,.018),mats.silver,[0,.195,-.32+i*.32]);
-  const wire=addMesh(g,new THREE.CylinderGeometry(.025,.025,.3,10),mat('#d84b38'),[.22,.08,-.56],[Math.PI/2,0,Math.PI/2]);wire.rotation.z=Math.PI/2;
-  drone.add(g);
+ const g=new THREE.Group();g.position.set(0,2.69,-.08);box(g,.62,.34,1.12,M.gold,[0,0,0]);box(g,.64,.04,1.15,M.dark,[0,.18,0]);
+ for(let i=0;i<3;i++)box(g,.5,.015,.025,M.metal,[0,.205,-.32+i*.32]);
+ const cable=mesh(g,new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(.2,.08,-.5),new THREE.Vector3(.42,.12,-.64),new THREE.Vector3(.42,.03,-.8)]),16,.025,8,false),material('#d44a3f',.1,.45));drone.add(g);
 }
 function makeReceiver(){
-  const g=new THREE.Group();g.position.set(.56,.55,.16);
-  addMesh(g,new THREE.BoxGeometry(.28,.08,.2),mats.dark,[0,0,0]);
-  addMesh(g,new THREE.BoxGeometry(.17,.025,.12),mats.board,[0,.05,0]);
-  const antenna=addMesh(g,new THREE.CylinderGeometry(.012,.012,.58,8),mats.white,[.12,.28,0],[0,0,-.2]);
-  addMesh(g,new THREE.SphereGeometry(.025,12,8),mats.gold,[.18,.56,0]);drone.add(g);
+ const g=new THREE.Group();g.position.set(.66,2.23,.1);box(g,.3,.08,.22,M.dark,[0,0,0]);box(g,.19,.025,.14,M.green,[0,.055,0]);
+ cylinder(g,.012,.012,.62,M.white,[.12,.34,0],8,[0,0,-.18]);cylinder(g,.025,.025,.05,M.gold,[.17,.65,0],12);drone.add(g);
 }
-function makeProp(index){
-  const g=new THREE.Group(),p=motorPos[index];g.position.set(p[0],.57,p[2]);
-  const hub=addMesh(g,new THREE.CylinderGeometry(.11,.11,.045,24),mats.teal,[0,0,0]);
-  for(let b=0;b<3;b++){const a=b*Math.PI*2/3;const blade=addMesh(g,new THREE.BoxGeometry(.54,.025,.105),mat('#26bda9',.2,.3),[Math.cos(a)*.27,.015,Math.sin(a)*.27]);blade.rotation.y=-a;}
-  drone.add(g);
+function makeProp(i){
+ const g=new THREE.Group(),[x,z]=motorPos[i];g.position.set(x,2.23,z);cylinder(g,.115,.115,.045,M.teal,[0,0,0],24);
+ for(let b=0;b<3;b++){const a=b*Math.PI*2/3;const blade=box(g,.56,.025,.105,M.teal,[Math.cos(a)*.28,.018,Math.sin(a)*.28]);blade.rotation.y=-a;}
+ drone.add(g);
 }
-function installSlot(id){
-  if(!state.selected)return;
-  const part=catalog.find(p=>p.id===state.selected);if(!part||!part.slots.includes(id))return;
-  if(state.installed.has(id))return;
-  if(id.startsWith('motor-')&&!state.installed.has('frame'))return;
-  state.installed.add(id);
-  if(id.startsWith('motor-'))makeMotor(Number(id.split('-')[1]));
-  else if(id==='esc')makeEsc();else if(id==='fc')makeFC();else if(id==='battery')makeBattery();else if(id==='receiver')makeReceiver();else if(id.startsWith('prop-'))makeProp(Number(id.split('-')[1]));
-  updateAll();
-  const remaining=part.slots.filter(s=>!state.installed.has(s));
-  if(!remaining.length){state.selected=null;showSelected(null);}else showSelected(part.id);
+function showToast(msg){const t=$('toast');t.textContent=msg;t.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove('show'),1900);}
+function choose(id){
+ const p=catalog.find(x=>x.id===id);if(!p)return;
+ if(p.slots.every(s=>installed.has(s))){showToast('Этот комплект уже установлен');return;}
+ selected=id;renderInventory();updateHud();
+ const remaining=p.slots.filter(s=>!installed.has(s)).length;
+ $('interaction').textContent='УСТАНОВИ '+p.name.toUpperCase()+' · '+remaining+' ШТ.';
+ $('missionText').textContent=p.desc;
+ // A hovering ghost part signals that the player has picked it up.
+ if(preview)scene.remove(preview);preview=makePreview(id);preview.position.set(0,2.8,2.2);scene.add(preview);
 }
-function nextSlot(part){return part.slots.find(s=>!state.installed.has(s));}
-function choosePart(id){
-  const p=catalog.find(x=>x.id===id);if(!p)return;
-  if(p.slots.every(s=>state.installed.has(s))){showSelected(id);return;}
-  state.selected=id;showSelected(id);updateAll();
-  $('viewHint').textContent='УСТАНОВИ: '+p.short;
-  $('dropHint').textContent='НАЖМИ НА ПОДСВЕЧЕННОЕ МЕСТО НА ДРОНЕ';
+function makePreview(id){
+ const g=new THREE.Group();
+ if(id==='motors'){cylinder(g,.22,.2,.17,M.metal,[0,0,0],32);cylinder(g,.12,.12,.07,M.teal,[0,.12,0],24);}
+ else if(id==='props'){cylinder(g,.11,.11,.04,M.teal,[0,0,0]);for(let b=0;b<3;b++){const a=b*Math.PI*2/3;const o=box(g,.55,.02,.1,M.teal,[Math.cos(a)*.27,.02,Math.sin(a)*.27]);o.rotation.y=-a;}}
+ else if(id==='battery'){box(g,.58,.3,.95,M.gold,[0,0,0]);box(g,.6,.035,.98,M.dark,[0,.16,0]);}
+ else {box(g,.52,.08,.48,id==='receiver'?M.dark:M.green,[0,0,0]);box(g,.3,.045,.25,M.gold,[0,.07,0]);}
+ return g;
 }
-function showSelected(id){
-  const p=catalog.find(x=>x.id===id);
-  if(!p){$('selectedName').textContent='Выбери компонент';$('selectedDesc').textContent='Нажми на деталь на стеллаже, чтобы взять её в руки. Затем нажми на подсвеченное место на дроне.';$('selectedMeta').innerHTML='';$('installBtn').disabled=true;$('installBtn').textContent='Выбери деталь';return;}
-  const count=p.slots.filter(s=>state.installed.has(s)).length;
-  $('selectedName').textContent=p.name;$('selectedDesc').textContent=p.desc;
-  $('selectedMeta').innerHTML=p.chips.map(c=>'<span class="meta-chip">'+c+'</span>').join('')+'<span class="meta-chip">'+count+'/'+p.slots.length+' установлено</span>';
-  $('installBtn').disabled=count===p.slots.length;$('installBtn').textContent=count===p.slots.length?'КОМПЛЕКТ УСТАНОВЛЕН':'Установить следующую деталь';
+function install(id){
+ if(!selected)return;const p=catalog.find(x=>x.id===selected);if(!p||!p.slots.includes(id)||installed.has(id))return;
+ installed.add(id);
+ if(id.startsWith('motor-'))makeMotor(Number(id.split('-')[1]));
+ else if(id==='esc')makeEsc();else if(id==='fc')makeFC();else if(id==='battery')makeBattery();else if(id==='receiver')makeReceiver();else if(id.startsWith('prop-'))makeProp(Number(id.split('-')[1]));
+ const remain=p.slots.filter(s=>!installed.has(s));
+ if(!remain.length){selected=null;if(preview){scene.remove(preview);preview=null;}showToast('Компонент установлен');$('interaction').textContent='ВЫБЕРИ СЛЕДУЮЩУЮ ДЕТАЛЬ';}
+ else showToast('Установлено · осталось '+remain.length);
+ renderInventory();updateHud();
+ if(installed.size===13){$('missionTitle').textContent='Сборка завершена!';$('missionText').textContent='Проверь аппарат и приготовься к первому полёту.';$('interaction').textContent='АППАРАТ СОБРАН · ПЕРВЫЙ ЭТАП ПРОЙДЕН';$('flightOverlay').classList.add('show');}
 }
-function renderParts(){
-  $('partsList').innerHTML=catalog.map(p=>{
-    const count=p.slots.filter(s=>state.installed.has(s)).length,done=count===p.slots.length;
-    return '<button class="part-card '+(state.selected===p.id?'active ':'')+(done?'installed':'')+'" data-part="'+p.id+'" draggable="true"><span class="part-icon">'+p.icon+'</span><span class="part-copy"><b>'+p.name+'</b><small>'+p.short+' · '+p.weight+'</small></span><span class="part-state">'+(done?'✓':count+'/'+p.slots.length)+'</span></button>';
-  }).join('');
-  document.querySelectorAll('[data-part]').forEach(btn=>{
-    btn.addEventListener('click',()=>choosePart(btn.dataset.part));
-    btn.addEventListener('dragstart',e=>{choosePart(btn.dataset.part);state.dragging=true;e.dataTransfer.setData('text/plain',btn.dataset.part);e.dataTransfer.effectAllowed='copy';});
-    btn.addEventListener('dragend',()=>{state.dragging=false;});
-  });
+function renderInventory(){
+ $('partsList').innerHTML=catalog.map(p=>{const n=p.slots.filter(s=>installed.has(s)).length,done=n===p.slots.length;return '<button class="part-card '+(selected===p.id?'active ':'')+(done?'installed':'')+'" data-id="'+p.id+'"><span class="part-icon">'+p.icon+'</span><span class="part-copy"><b>'+p.name+'</b><small>'+p.meta+'</small></span><span class="part-state">'+(done?'✓':n+'/'+p.slots.length)+'</span></button>';}).join('');
+ document.querySelectorAll('[data-id]').forEach(b=>b.addEventListener('click',()=>choose(b.dataset.id)));
+ $('partsCount').textContent=(installed.size-1)+' / 12 УСТАНОВЛЕНО';
 }
-function updateAll(){
-  renderParts();
-  const motorCount=['motor-0','motor-1','motor-2','motor-3'].filter(s=>state.installed.has(s)).length;
-  const propCount=['prop-0','prop-1','prop-2','prop-3'].filter(s=>state.installed.has(s)).length;
-  const total=1+catalog.reduce((n,p)=>n+p.slots.filter(s=>state.installed.has(s)).length,0);
-  const max=1+catalog.reduce((n,p)=>n+p.slots.length,0);
-  const mass=42+motorCount*31+(state.installed.has('esc')?14:0)+(state.installed.has('fc')?8:0)+(state.installed.has('battery')?180:0)+(state.installed.has('receiver')?2:0)+propCount*4.5;
-  $('progressText').textContent=total+' / '+max;$('progressBar').style.width=(total/max*100)+'%';$('partsCount').textContent=(total-1)+'/'+(max-1);
-  $('massValue').textContent=Math.round(mass)+' г';$('batteryValue').textContent=state.installed.has('battery')?'6S · 22,2 В':'—';
-  $('motorValue').textContent=motorCount+' / 4';$('propValue').textContent=propCount+' / 4';
-  const complete=total===max;const ready=complete&&motorCount===4&&propCount===4;
-  $('statusValue').textContent=ready?'ГОТОВ К ПРОВЕРКЕ':'В СБОРКЕ';
-  $('compatibility').classList.toggle('good',ready);
-  $('compatibility').innerHTML='<span class="compat-dot"></span><span>'+(ready?'Все компоненты установлены. Следующий шаг — проверка совместимости и подготовка к испытательному полёту.':'Установлено '+(total-1)+' из '+(max-1)+' компонентов. Выбери деталь на стеллаже и установи её на подсвеченное место.')+'</span>';
-  $('flightBtn').disabled=!ready;
-  $('flightBtn').textContent=ready?'ПЕРЕЙТИ К ПРЕДПОЛЁТНОЙ ПРОВЕРКЕ ↗':'ПОЛЁТ ПОКА ЗАКРЫТ';
-  slotRings.forEach(({id,mesh})=>{const available=state.selected&&catalog.find(p=>p.id===state.selected)?.slots.includes(id)&&!state.installed.has(id);mesh.material.opacity=available?.95:.04;mesh.scale.setScalar(available?1.18:1);});
-  if(state.selected)showSelected(state.selected);
+function updateHud(){
+ const total=installed.size,mass=42+(['motor-0','motor-1','motor-2','motor-3'].filter(s=>installed.has(s)).length*31)+(installed.has('esc')?14:0)+(installed.has('fc')?8:0)+(installed.has('battery')?180:0)+(installed.has('receiver')?2:0)+(['prop-0','prop-1','prop-2','prop-3'].filter(s=>installed.has(s)).length*4.5);
+ $('progressText').textContent=total+' / 13';$('progressBar').style.width=(total/13*100)+'%';$('massValue').textContent=Math.round(mass)+' г';$('batteryValue').textContent=installed.has('battery')?'6S · 22,2 В':'—';
+ rings.forEach(({id,ring})=>{const valid=selected&&catalog.find(p=>p.id===selected)?.slots.includes(id)&&!installed.has(id);ring.material.opacity=valid?.95:.025;ring.scale.setScalar(valid?1.18:1);});
 }
-function onCanvasPointer(e){
-  const rect=renderer.domElement.getBoundingClientRect();pointer.x=((e.clientX-rect.left)/rect.width)*2-1;pointer.y=-((e.clientY-rect.top)/rect.height)*2+1;
-  raycaster.setFromCamera(pointer,camera);const hits=raycaster.intersectObjects(slotMeshes,false);
-  if(hits.length&&state.selected)installSlot(hits[0].object.userData.slot);
+function onPick(e){
+ const r=renderer.domElement.getBoundingClientRect();pointer.x=((e.clientX-r.left)/r.width)*2-1;pointer.y=-((e.clientY-r.top)/r.height)*2+1;raycaster.setFromCamera(pointer,camera);
+ const hits=raycaster.intersectObjects(targets,false);if(hits.length&&selected)install(hits[0].object.userData.slot);
 }
 function init(){
-  const host=$('viewport');scene=new THREE.Scene();scene.background=new THREE.Color('#101a23');
-  camera=new THREE.PerspectiveCamera(42,1,.1,100);camera.position.set(5.2,5.6,7.3);
-  renderer=new THREE.WebGLRenderer({antialias:true,alpha:false});renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.7));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;host.appendChild(renderer.domElement);
-  controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.dampingFactor=.065;controls.target.set(0,.25,0);controls.minDistance=3.3;controls.maxDistance=11;controls.maxPolarAngle=Math.PI*.48;
-  scene.add(new THREE.HemisphereLight(0xc9e4f2,0x24313b,2.1));const key=new THREE.DirectionalLight(0xffffff,3.2);key.position.set(4,8,5);key.castShadow=true;scene.add(key);const rim=new THREE.PointLight(0x20d6bd,30,12);rim.position.set(-4,3,-3);scene.add(rim);
-  const floor=addMesh(scene,new THREE.CircleGeometry(5.4,64),mat('#17242d',.2,.85),[0,-.42,0]);floor.rotation.x=-Math.PI/2;
-  const grid=new THREE.GridHelper(10,30,0x38505a,0x263943);grid.position.y=-.405;scene.add(grid);
-  // Workbench rim and small tool lights.
-  const platform=addMesh(scene,new THREE.CylinderGeometry(3.1,3.1,.12,64),mat('#202f39',.65,.42),[0,-.34,0]);
-  drone=new THREE.Group();scene.add(drone);buildFrame();
-  raycaster=new THREE.Raycaster();pointer=new THREE.Vector2();
-  renderer.domElement.addEventListener('pointerup',onCanvasPointer);
-  renderer.domElement.addEventListener('dragover',e=>{e.preventDefault();});
-  renderer.domElement.addEventListener('drop',e=>{e.preventDefault();const id=e.dataTransfer?.getData('text/plain');if(id)choosePart(id);onCanvasPointer(e);});
-  window.addEventListener('resize',resize);resize();animate();
+ const host=$('world');scene=new THREE.Scene();camera=new THREE.PerspectiveCamera(48,1,.1,80);camera.position.set(8.7,7.2,10.5);
+ renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.6));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;host.appendChild(renderer.domElement);
+ controls=new OrbitControls(camera,renderer.domElement);controls.target.set(0,1.4,0);controls.enableDamping=true;controls.dampingFactor=.06;controls.minDistance=5.5;controls.maxDistance=18;controls.maxPolarAngle=1.42;controls.minPolarAngle=.48;
+ scene.add(new THREE.HemisphereLight(0xc8e7e4,0x253137,1.7));const key=new THREE.DirectionalLight(0xffe6c6,3.1);key.position.set(-5,10,6);key.castShadow=true;key.shadow.mapSize.set(2048,2048);key.shadow.camera.left=-12;key.shadow.camera.right=12;key.shadow.camera.top=12;key.shadow.camera.bottom=-12;scene.add(key);
+ const fill=new THREE.PointLight(0x20d6bd,26,18);fill.position.set(3,4,1);scene.add(fill);buildRoom();buildDrone();
+ raycaster=new THREE.Raycaster();pointer=new THREE.Vector2();let down=null;
+ renderer.domElement.addEventListener('pointerdown',e=>{down={x:e.clientX,y:e.clientY};});
+ renderer.domElement.addEventListener('pointerup',e=>{if(!down)return;const moved=Math.hypot(e.clientX-down.x,e.clientY-down.y);down=null;if(moved<8)onPick(e);});
+ window.addEventListener('resize',resize);resize();animate();
 }
-function resize(){const host=$('viewport');if(!renderer||!host.clientWidth)return;camera.aspect=host.clientWidth/host.clientHeight;camera.updateProjectionMatrix();renderer.setSize(host.clientWidth,host.clientHeight);}
-function animate(){requestAnimationFrame(animate);controls.update();renderer.render(scene,camera);}
-$('installBtn').addEventListener('click',()=>{if(!state.selected)return;const p=catalog.find(x=>x.id===state.selected);const slot=nextSlot(p);if(slot)installSlot(slot);});
-$('resetBtn').addEventListener('click',()=>{location.reload();});
-$('flightBtn').addEventListener('click',()=>{$('compatibility').innerHTML='<span class="compat-dot"></span><span>Предполётная проверка станет доступна в следующем этапе разработки. Сборка сохранена как готовая.</span>';});
-init();renderParts();updateAll();showSelected(null);
+function resize(){const w=window.innerWidth,h=window.innerHeight;camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h);}
+function animate(){requestAnimationFrame(animate);controls.update();if(preview){preview.position.y=2.95+Math.sin(performance.now()*.0025)*.07;preview.rotation.y+=.008;}renderer.render(scene,camera);}
+$('resetBtn').addEventListener('click',()=>location.reload());
+$('closeFlight').addEventListener('click',()=>$('flightOverlay').classList.remove('show'));
+init();renderInventory();updateHud();
