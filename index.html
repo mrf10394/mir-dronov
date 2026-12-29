@@ -2,55 +2,56 @@
 <html lang="ru">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#10151d" />
-  <meta name="description" content="МИР ДРОНОВ — виртуальная инженерная лаборатория FPV." />
-  <title>МИР ДРОНОВ — Лаборатория</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b1015" />
+  <meta name="description" content="МИР ДРОНОВ — собери свой FPV-дрон в интерактивной 3D-мастерской." />
+  <title>МИР ДРОНОВ — Инженерная мастерская</title>
 </head>
 <body>
   <div id="app">
     <header class="topbar">
-      <a class="brand" href="#" aria-label="МИР ДРОНОВ">
-        <span class="brand-mark">МД</span>
-        <span><b>МИР ДРОНОВ</b><small>ИНЖЕНЕРНАЯ ЛАБОРАТОРИЯ</small></span>
-      </a>
-      <div class="top-actions"><span class="save-state" id="saveState">НОВАЯ СБОРКА</span><button class="icon-btn" id="resetBtn" title="Сбросить сборку">↺</button></div>
+      <a class="brand" href="#" aria-label="МИР ДРОНОВ"><span class="brand-mark">МД</span><span><b>МИР ДРОНОВ</b><small>ИНЖЕНЕРНАЯ МАСТЕРСКАЯ</small></span></a>
+      <div class="top-actions"><span class="build-id">ПРОЕКТ №001</span><button class="icon-btn" id="resetBtn" aria-label="Начать заново">↺</button></div>
     </header>
     <main>
-      <section class="workshop">
-        <div class="scene-heading"><div><span class="eyebrow">АНГАР / РАБОЧЕЕ МЕСТО 01</span><h1>Собери свой дрон</h1></div><span class="live-dot">3D LAB</span></div>
-        <div class="viewport-wrap">
-          <div id="viewport" aria-label="Интерактивная 3D-модель FPV-дрона"></div>
-          <div class="scene-hint">ПОВОРАЧИВАЙ · ПРИБЛИЖАЙ · ИССЛЕДУЙ</div>
-          <div class="scene-tag" id="sceneTag">РАМА 200 КЛАССА</div>
-        </div>
-        <div class="quick-stats">
-          <div><small>МАССА</small><b id="massValue">—</b></div>
-          <div><small>ПИТАНИЕ</small><b id="batteryValue">НЕ ВЫБРАНО</b></div>
-          <div><small>КОМПЛЕКТНОСТЬ</small><b id="completionValue">1 / 7</b></div>
-        </div>
+      <section class="workshop-head">
+        <div><div class="eyebrow">АНГАР 01 / ИНЖЕНЕРНЫЙ ЦЕХ</div><h1>Собери свой дрон</h1><p>Выбирай деталь и устанавливай её на раму. Это твоя первая сборка.</p></div>
+        <div class="progress-box"><span>ГОТОВНОСТЬ</span><b id="progressText">1 / 7</b><div class="progress-track"><i id="progressBar"></i></div></div>
       </section>
-      <section class="builder">
-        <div class="section-title"><div><span class="eyebrow">КОНСТРУКТОР</span><h2>Комплектующие</h2></div><span class="step-label">ШАГ 01—07</span></div>
-        <div class="parts-grid" id="partsGrid"></div>
-        <div class="detail-panel" id="detailPanel">
-          <div class="detail-top"><span class="eyebrow">ВЫБРАННЫЙ КОМПОНЕНТ</span><span class="status-pill" id="partStatus">НЕ УСТАНОВЛЕН</span></div>
-          <h3 id="partName">Выбери комплектующую</h3>
-          <p id="partDescription">Нажми на карточку, чтобы изучить деталь и установить её на свой аппарат.</p>
-          <div class="specs" id="partSpecs"></div>
-          <button class="primary-btn" id="installBtn" disabled>Установить компонент</button>
+      <section class="workbench">
+        <div class="viewport-shell">
+          <div class="viewport-top"><span><i class="live-dot"></i> 3D WORKSHOP</span><span id="viewHint">ВЫБЕРИ ДЕТАЛЬ НА СТЕЛЛАЖЕ</span></div>
+          <div id="viewport" aria-label="Интерактивная 3D-мастерская. Перетаскивай детали на подсвеченные места дрона."></div>
+          <div class="viewport-bottom"><span>ЛКМ / ПАЛЕЦ — ВРАЩАТЬ</span><span>КОЛЕСО / ЩИПOК — ПРИБЛИЗИТЬ</span></div>
+          <div class="drop-hint" id="dropHint">ВЫБЕРИ КОМПОНЕНТ → УСТАНОВИ НА ДРОН</div>
         </div>
-        <div class="build-summary">
-          <div><span class="eyebrow">ТВОЙ ПРОЕКТ</span><h2>Паспорт сборки</h2></div>
-          <div class="summary-row"><span>Класс аппарата</span><b>FPV 200</b></div>
-          <div class="summary-row"><span>Установлено компонентов</span><b id="installedCount">1 из 7</b></div>
-          <div class="summary-row"><span>Расчётная масса</span><b id="summaryMass">—</b></div>
-          <button class="secondary-btn" id="saveBtn">Сохранить сборку на устройстве</button>
-          <p class="fineprint">Прототип лаборатории 0.1. Параметры демонстрационные и пока не предназначены для реального расчёта лётной конфигурации.</p>
+        <aside class="build-panel">
+          <div class="panel-heading"><div><div class="eyebrow">СТЕЛЛАЖ КОМПЛЕКТУЮЩИХ</div><h2>Детали</h2></div><span class="parts-count" id="partsCount">0/7</span></div>
+          <div class="parts-list" id="partsList"></div>
+          <div class="selected-part" id="selectedPart">
+            <div class="eyebrow">ИНСТРУМЕНТ ИНЖЕНЕРА</div>
+            <h3 id="selectedName">Выбери компонент</h3>
+            <p id="selectedDesc">Нажми на деталь на стеллаже, чтобы взять её в руки. Затем нажми на подсвеченное место на дроне.</p>
+            <div class="selected-meta" id="selectedMeta"></div>
+            <button class="install-btn" id="installBtn" disabled>Установить компонент</button>
+          </div>
+        </aside>
+      </section>
+      <section class="engineering-readout">
+        <div class="readout-title"><div class="eyebrow">ТВОЯ КОНСТРУКЦИЯ</div><h2>Паспорт аппарата</h2></div>
+        <div class="readout-grid">
+          <div><span>КЛАСС</span><b>FPV 200</b></div>
+          <div><span>МАССА</span><b id="massValue">42 г</b></div>
+          <div><span>ПИТАНИЕ</span><b id="batteryValue">—</b></div>
+          <div><span>МОТОРЫ</span><b id="motorValue">0 / 4</b></div>
+          <div><span>ПРОПЕЛЛЕРЫ</span><b id="propValue">0 / 4</b></div>
+          <div><span>СТАТУС</span><b id="statusValue">НЕ ГОТОВ</b></div>
         </div>
+        <div class="compatibility" id="compatibility"><span class="compat-dot"></span><span>Сначала установи раму. Остальные детали ждут тебя на стеллаже.</span></div>
+        <div class="future-flight"><div><span class="eyebrow">СЛЕДУЮЩИЙ ЭТАП</span><h3>Испытательный полёт</h3><p>Когда сборка будет завершена, здесь откроется подготовка к первому полёту на твоём собственном дроне.</p></div><button id="flightBtn" disabled>ПОЛЁТ ПОКА ЗАКРЫТ <span>↗</span></button></div>
       </section>
     </main>
-    <footer>МИР ДРОНОВ <span>СОБЕРИ · ИСПЫТАЙ · ЛЕТИ</span></footer>
+    <footer><span>МИР ДРОНОВ</span><span>СОБЕРИ · НАСТРОЙ · ИСПЫТАЙ · ЛЕТИ</span></footer>
   </div>
   <script type="module" src="/src/main.js"></script>
 </body>
