@@ -45,7 +45,7 @@ const pm=new THREE.PMREMGenerator(renderer);scene.environment=pm.fromScene(new R
 const sun=new THREE.DirectionalLight(0xffffff,1.6);sun.position.set(-4,8,3);sun.castShadow=true;scene.add(sun);
 const std=(color,metalness=.2,roughness=.5,o={})=>new THREE.MeshStandardMaterial({color,metalness,roughness,...o});
 function mesh(geo,mat,x,y,z){const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);m.castShadow=m.receiveShadow=true;scene.add(m);return m;}
-mesh(new THREE.BoxGeometry(14,.3,11),std('#50585e',.85,.42),0,-.32,1);
+mesh(new THREE.BoxGeometry(14,.3,14.6),std('#50585e',.85,.42),0,-.32,2.8);
 
 // контур платы и отверстия
 const HOLES=[[447,183],[757,183],[447,497],[757,497]];
@@ -81,7 +81,7 @@ const text=(t,x,z,w=120,h=22,s=14,y=.02)=>{const m=label(t,x*100+602,z*100+340,w
 const wire=(pts,color,r=.028)=>mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(p=>new THREE.Vector3(...p))),32,r,8),std(color,.1,.45),0,0,0);
 const black=std('#121416',.3,.45),red=std('#b8241c',.15,.4),yellow=std('#e0ab1b',.1,.5);
 const hit=[];
-function pin(id,n,x,z,tag=true){const m=bx(.18,.04,.26,gold.clone(),x,.02,z);m.userData={id,n};hit.push(m);if(tag)text(n,x,z+.25,44,22,n.length>5?11:16,.03);}
+function pin(id,n,x,z,tag=true){const m=bx(.18,.04,.26,gold.clone(),x,.02,z);m.userData={id,n};hit.push(m);if(tag)text(n,x,z+.25,44,22,n.length>2?10:16,.03);}
 const pins=(dev,list,x,z)=>list.forEach((n,i)=>pin(dev+'.'+n,n,x+(i-(list.length-1)/2)*.36,z));
 // камера Foxeer
 bx(1.1,.9,.7,black,-4.3,.3,-2.1);const lens=cyl(.42,.55,black,-4.3,.3,-2.7);lens.rotation.x=Math.PI/2;
@@ -99,16 +99,31 @@ bx(.36,.1,.36,black,4.1,.04,1.05);bx(.26,.09,.18,metal,4.55,.04,1.0);cyl(.1,.12,
 text('VTX',4.3,.75,60,20,14);pins('vtx',['RX','VID','5V','GND'],4.3,1.55);
 // зуммер
 cyl(.6,.5,black,-4.3,.1,1);cyl(.14,.02,std('#000000'),-4.3,.36,1);text('ЗУММЕР',-4.3,1.7,90,20,13);pins('bz',['+','-'],-4.3,1.95);
-// регулятор 4-в-1
-bx(3.2,.14,1.9,std('#101413',.25,.5),0,-.08,4.3);
-for(let i=0;i<8;i++)bx(.28,.14,.34,black,-1.12+(i%4)*.75,.05,i<4?3.85:4.75);
-for(const x of [-1.42,1.42])for(const z of [3.55,5.05])cyl(.13,.3,yellow,x,.05,z);
-text('BLS 50A 4-in-1',0,4.3,170,24,16);
-pin('esc.cable','ШЛЕЙФ',0,3.5);pin('fc.cable','ШЛЕЙФ',0,2.85);bx(.6,.1,.35,std('#eeeade'),0,-.08,2.85);text('разъём снизу FC',.95,2.85,100,16,9);
-// моторы
-[-4.9,-2.9,2.9,4.9].forEach((x,i)=>{const n='M'+(i+1);
- cyl(.5,.12,metal,x,-.11,5);cyl(.3,.34,std('#b56a2c',.8,.35),x,.1,5);for(let k=0;k<6;k++){const a=k*Math.PI/3;bx(.12,.36,.12,black,x+Math.cos(a)*.44,.12,5+Math.sin(a)*.44);}cyl(.47,.07,black,x,.33,5);cyl(.06,.3,metal,x,.46,5);
- pin('mot.'+n,'мотор '+n,x,5.85);pin('esc.'+n,n,[-1.9,-1.9,1.9,1.9][i],[4.75,3.85,3.85,4.75][i]);});
+// регулятор 4-в-1: раскладка «вид сверху», нос дрона вверх
+const EZ=5.5;
+const escShape=new THREE.Shape([[-1.0,-1.45],[1.0,-1.45],[1.45,-1.05],[1.45,1.05],[1.0,1.45],[.85,1.85],[.12,1.85],[0,1.6],[-.12,1.85],[-.85,1.85],[-1.0,1.45],[-1.45,1.05],[-1.45,-1.05]].map(([x,z])=>new THREE.Vector2(x,-z)));
+const eg=new THREE.ExtrudeGeometry(escShape,{depth:.16,bevelEnabled:false});eg.rotateX(-Math.PI/2);mesh(eg,std('#111416',.3,.5),0,-.17,EZ);
+for(const sx of [-1,1])for(const sz of [-1,1]){const r=mesh(new THREE.TorusGeometry(.19,.06,10,28),metal,sx*1.05,.01,EZ+sz*1.08);r.rotation.x=Math.PI/2;}
+bx(1.5,.1,1.7,std('#24282c',.5,.4),0,.04,EZ);
+text('SpeedyBee',0,EZ-.6,110,22,16,.1);text('BLS 50A',0,EZ,130,40,30,.1);text('4-in-1  3–6S',0,EZ+.55,120,20,13,.1);
+pin('esc.cable','ШЛЕЙФ',0,EZ-1.25,false);
+pin('fc.cable','ШЛЕЙФ',0,2.85,false);bx(.6,.1,.35,std('#eeeade'),0,-.08,2.85);text('ШЛЕЙФ · разъём снизу FC',1.55,2.85,190,18,11);
+// моторы по углам и их площадки на регуляторе
+[['M1',1,1],['M2',1,-1],['M3',-1,1],['M4',-1,-1]].forEach(([n,sx,sz])=>{
+ const x=sx*4,z=EZ+sz*1.7;
+ cyl(.68,.3,std('#2b2e33',.85,.3),x,.02,z,40);const rim=mesh(new THREE.TorusGeometry(.64,.05,10,48),metal,x,.18,z);rim.rotation.x=Math.PI/2;
+ for(let k=0;k<8;k++){const a=k*Math.PI/4;cyl(.11,.02,black,x+Math.cos(a)*.42,.18,z+Math.sin(a)*.42,12);}
+ cyl(.2,.08,metal,x,.21,z);cyl(.06,.2,metal,x,.3,z,12);
+ wire([[x-sx*.6,0,z-sz*.12],[sx*2.7,.02,EZ+sz*1.2]],'#0b0b0b',.11);
+ pin('mot.'+n,'мотор '+n,sx*2.65,EZ+sz*1.18,false);text('МОТОР '+n[1],x,z+.95,130,30,22);
+ for(const o of [-.27,.27])bx(.3,.04,.18,gold,sx*1.3,.02,EZ+sz*.55+o);
+ pin('esc.'+n,n,sx*1.3,EZ+sz*.55,false);text(n,sx*.95,EZ+sz*.55,44,26,19,.12);});
+// питание: XT60 и конденсатор
+bx(.9,.36,.75,std('#e8a913',.1,.4),0,.01,8.85);bx(.96,.4,.3,black,0,.01,8.5);text('XT60',0,9.45,90,28,20);
+for(const [s,n] of [[-1,'+'],[1,'-']]){pin('bat.'+n,n,s*.38,8.05,false);pin('esc.'+n,n,s*.5,EZ+1.62,false);text(n==='+'?'+':'−',s*.85,EZ+1.62,36,36,30);}
+const cap=cyl(.22,.75,std('#d9dde0',.8,.25),0,.1,EZ+2.25);cap.rotation.x=Math.PI/2;
+for(const s of [-1,1])wire([[s*.1,.1,EZ+1.95],[s*.38,.04,EZ+1.62]],'#b8bcc0',.022);
+
 for(const pad of PADS){const [a,b]=P(pad.x,pad.y),m=mesh(new THREE.BoxGeometry(.14,.03,.24),gold.clone(),a,.015,b);m.userData={id:'fc.'+pad.n+pad.x,n:pad.n};hit.push(m);
  const below=pad.y===176||pad.y===515?-19:19;label(pad.n,pad.x,pad.y+below,26,17,pad.n.length>3?9:12);}
 // ---------- соединения ----------
@@ -118,7 +133,7 @@ const TASKS={
  'Камера':[['cam.Video','CAM'],['cam.Menu','CC'],['cam.5V','5V'],['cam.GND','G']],
  'VTX':[['vtx.VID','VTX'],['vtx.RX','T1'],['vtx.5V','5V'],['vtx.GND','G']],
  'Зуммер':[['bz.+','BZ+'],['bz.-','BZ-']],
- 'ESC и моторы':[['fc.cable','esc.cable'],['mot.M1','esc.M1'],['mot.M2','esc.M2'],['mot.M3','esc.M3'],['mot.M4','esc.M4']],
+ 'ESC и моторы':[['fc.cable','esc.cable'],['mot.M1','esc.M1'],['mot.M2','esc.M2'],['mot.M3','esc.M3'],['mot.M4','esc.M4'],['bat.+','esc.+'],['bat.-','esc.-']],
 };
 const NOTE={'Камера':'Питание 5 В — учебное допущение: проверь паспорт своей Foxeer.','VTX':'Требует подтверждения: сверь питание и управление с инструкцией своей платы.','ESC и моторы':'Мотор подключается тремя проводами. Здесь они показаны одним действием.'};
 const FCN=new Set(PADS.map(p=>p.n));
@@ -126,6 +141,7 @@ const key=d=>d.id.startsWith('fc.')&&FCN.has(d.n)?d.n:d.id;
 function find(a,b){for(const [task,list] of Object.entries(TASKS))for(const l of list){
  if(l[0]===a.id&&l[1]===key(b))return{task,l,from:a,to:b};if(l[0]===b.id&&l[1]===key(a))return{task,l,from:b,to:a};}}
 function why(a,b){
+ if([a,b].some(d=>d.id.startsWith('bat.')))return 'Переполюсовка или чужой контакт: батарею подключают только к силовым площадкам регулятора, плюс к плюсу, минус к минусу. Ошибка здесь сжигает электронику.';
  const isFC=d=>d.id.startsWith('fc.')&&FCN.has(d.n);if(isFC(a))[a,b]=[b,a];
  if(!isFC(b))return 'Эти два контакта не соединяются напрямую. Моторы идут к своим выходам регулятора, остальные устройства — к контроллеру.';
  const d=a.n,f=b.n,dg=/^(G|GND)$/.test(d),dp=d==='5V'||d==='+';
@@ -147,6 +163,7 @@ const stepPin=()=>{const l=todo();return l&&hit.find(h=>h.userData.id===l[0]);};
 function goal(l){
  if(l[0]==='fc.cable')return 'Соедини <b>ШЛЕЙФ</b> у контроллера с <b>ШЛЕЙФОМ</b> регулятора.';
  const [dev,n]=l[0].split('.');
+ if(dev==='bat')return `Подключи провод <b>${n==='+'?'+':'−'}</b> разъёма XT60 к площадке <b>${n==='+'?'+':'−'}</b> регулятора.`;
  if(dev==='mot')return `Подключи <b>мотор ${n}</b> к выходу <b>${n}</b> на регуляторе.`;
  return `Найди <b>${n}</b> ${WHO[dev]} (светится), нажми на него, потом на нужную площадку контроллера.`;
 }
@@ -157,13 +174,17 @@ function panel(msg=''){
  [...tabs.children].forEach(b=>b.classList.toggle('on',b.textContent===current));}
 const info=d=>{const i=d.id.startsWith('fc.')&&INFO[d.n];return i?`<p><b>${d.n}</b>: ${i[0]}. ${i[1]}; ${i[2]}; ${i[3]}.</p>`:'';};
 // камера подлетает к нужной части стола, чтобы подписи были крупными
-const VIEW={'ELRS':[1.9,-.6,8.5],'Камера':[-1.9,-.7,8.5],'VTX':[2,.3,8.5],'Зуммер':[-1.9,.9,8],'ESC и моторы':[0,3.7,11],'Весь стол':[0,1,14]};
+const VIEW={'ELRS':[1.9,-.6,8.5],'Камера':[-1.9,-.7,8.5],'VTX':[2,.3,8.5],'Зуммер':[-1.9,.9,8],'ESC и моторы':[0,5.8,12],'Весь стол':[0,2.6,19]};
 function look(name){const [x,z,dist]=VIEW[name],d=dist*Math.max(1,1.25/camera.aspect);controls.target.set(x,0,z);camera.position.set(x,d*.92,z+d*.4);controls.update();}
 function connect(f){
- const a=f.from.position,b=f.to.position,mid=[(a.x+b.x)/2,.7+wires.length%4*.18,(a.z+b.z)/2],d=f.from.userData.n;
+ const a=f.from.position,b=f.to.position,id=f.l[0],d=f.from.userData.n;
+ const add=(pts,c,r)=>wires.push(wire(pts,c,r));
+ if(id.startsWith('mot.')){const s=Math.sign(b.x);for(const o of [-.27,0,.27])add([[a.x,.08,a.z+o*.2],[(a.x+b.x)/2,.14,(a.z+b.z)/2+o*.6],[b.x+s*.3,.1,b.z+o],[b.x,.05,b.z+o]],'#101010',.05);return;}
+ if(id.startsWith('bat.')){add([[a.x,.05,a.z],[a.x*1.5,.2,(a.z+b.z)/2],[b.x,.06,b.z]],d==='+'?'#d32a22':'#111111',.11);return;}
+ const mid=[(a.x+b.x)/2,.7+wires.length%4*.18,(a.z+b.z)/2];
  const c=/^(G|GND|-)$/.test(d)?'#111111':d==='5V'||d==='+'?'#e5352b':/^(VID|Video)$/.test(d)?'#ffd21f':'#2f8cff';
- const many=f.l[0]==='fc.cable'?['#111','#e33','#aaa','#aaa','#aaa','#aaa','#28f','#2a4']:d.startsWith('мотор')?['#111','#111','#111']:[c];
- many.forEach((col,i)=>{const o=(i-(many.length-1)/2)*.06;wires.push(wire([[a.x+o,.04,a.z],[mid[0]+o,mid[1],mid[2]],[b.x+o,.04,b.z]],col));});
+ const many=id==='fc.cable'?['#111','#e33','#aaa','#aaa','#aaa','#aaa','#28f','#2a4']:[c];
+ many.forEach((col,i)=>{const o=(i-(many.length-1)/2)*.06;add([[a.x+o,.04,a.z],[mid[0]+o,id==='fc.cable'?.3:mid[1],mid[2]],[b.x+o,.04,b.z]],col,.028);});
 }
 function choose(m){
  if(!first){first=m;return panel(info(m.userData));}
