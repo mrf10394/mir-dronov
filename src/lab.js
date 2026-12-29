@@ -1,66 +1,107 @@
 import * as THREE from 'three';
-import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
-import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
-const $=id=>document.getElementById(id);
-const scene=new THREE.Scene();scene.background=new THREE.Color('#10171b');scene.fog=new THREE.Fog('#10171b',16,32);
-const camera=new THREE.PerspectiveCamera(39,1,.1,80);camera.position.set(6.6,5.5,8.5);
-const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.7));renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.18;renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;$('viewport').appendChild(renderer.domElement);
-const controls=new OrbitControls(camera,renderer.domElement);controls.target.set(0,1.4,0);controls.enableDamping=true;controls.minDistance=5.5;controls.maxDistance=14;controls.maxPolarAngle=1.48;
-const pm=new THREE.PMREMGenerator(renderer);scene.environment=pm.fromScene(new RoomEnvironment(),.04).texture;pm.dispose();scene.add(new THREE.HemisphereLight(0xc9e5ff,0x26302b,1.35));const key=new THREE.DirectionalLight(0xffffff,3);key.position.set(-5,9,6);key.castShadow=true;key.shadow.mapSize.set(2048,2048);scene.add(key);scene.add(new THREE.DirectionalLight(0x66aaff,.65));
-const mat=(c,m=.25,r=.42)=>new THREE.MeshStandardMaterial({color:c,metalness:m,roughness:r});
-const M={pcb:mat('#101b1b',.12,.62),redPcb:mat('#8c2423',.1,.6),solder:mat('#aeb8b8',.82,.24),gold:mat('#d6a53a',.78,.24),black:mat('#111417',.25,.4),chip:mat('#202428',.22,.42),chipTop:mat('#34393d',.25,.36),grey:mat('#697277',.48,.36),red:mat('#d82f35',.12,.4),blue:mat('#247ec7',.18,.4),yellow:mat('#d8b63e',.35,.35),green:mat('#288e5b',.25,.4),lens:mat('#071a25',.72,.12),plastic:mat('#181b1e',.15,.42),white:mat('#e6e8df',.08,.56)};
-function add(g,geo,m,x=0,y=0,z=0){const o=new THREE.Mesh(geo,m);o.position.set(x,y,z);o.castShadow=o.receiveShadow=true;g.add(o);return o}
-function plate(g,w,d,h,m,corner=.16){const s=new THREE.Shape(),a=w/2,b=d/2;s.moveTo(-a+corner,-b);s.lineTo(a-corner,-b);s.lineTo(a,-b+corner);s.lineTo(a,b-corner);s.lineTo(a-corner,b);s.lineTo(-a+corner,b);s.lineTo(-a,b-corner);s.lineTo(-a,-b+corner);s.closePath();const geo=new THREE.ExtrudeGeometry(s,{depth:h,bevelEnabled:false});geo.rotateX(-Math.PI/2);return add(g,geo,m)}
-function part(g,w,h,d,m,x,y,z,r=.02){const geo=new THREE.BoxGeometry(w,h,d);const o=add(g,geo,m,x,y,z);return o}
-function roundPart(g,w,h,d,m,x,y,z,r=.025){const s=new THREE.Shape(),a=w/2,b=d/2;s.moveTo(-a+r,-b);s.lineTo(a-r,-b);s.quadraticCurveTo(a,-b,a,-b+r);s.lineTo(a,b-r);s.quadraticCurveTo(a,b,a-r,b);s.lineTo(-a+r,b);s.quadraticCurveTo(-a,b,-a,b-r);s.lineTo(-a,-b+r);s.quadraticCurveTo(-a,-b,-a+r,-b);const geo=new THREE.ExtrudeGeometry(s,{depth:h,bevelEnabled:true,bevelSegments:2,bevelSize:.008,bevelThickness:.008});geo.rotateX(-Math.PI/2);return add(g,geo,m,x,y,z)}
-function cyl(g,r,h,m,x,y,z,n=24){return add(g,new THREE.CylinderGeometry(r,r,h,n),m,x,y,z)}
-function silk(g,txt,x,y,z,w=.45){const c=document.createElement('canvas');c.width=512;c.height=100;const q=c.getContext('2d');q.font='bold 42px Arial';q.fillStyle='#d5d9c9';q.textAlign='center';q.textBaseline='middle';q.fillText(txt,256,50);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;const p=add(g,new THREE.PlaneGeometry(w,.075),new THREE.MeshBasicMaterial({map:t,transparent:true,side:THREE.DoubleSide,depthWrite:false}),x,y,z);p.rotation.x=-Math.PI/2;return p}
-function label(txt,x,y,z,size=.12,color='#e1ecea'){const c=document.createElement('canvas');c.width=512;c.height=100;const q=c.getContext('2d');q.fillStyle='rgba(5,12,16,.88)';q.beginPath();q.roundRect(2,2,508,96,12);q.fill();q.font='bold 34px Arial';q.fillStyle=color;q.textAlign='center';q.textBaseline='middle';q.fillText(txt,256,50);const t=new THREE.CanvasTexture(c);const s=new THREE.Sprite(new THREE.SpriteMaterial({map:t,transparent:true,depthWrite:false}));scene.add(s);s.position.set(x,y,z);s.scale.set(size*4.5,size,1);return s}
-function smd(g,x,z,w=.09,d=.065,h=.035){roundPart(g,w,h,d,M.chip,x,.015,z,.008);roundPart(g,w*.16,h*.55,d*.85,M.solder,x-w*.42,.02,z,.004);roundPart(g,w*.16,h*.55,d*.85,M.solder,x+w*.42,.02,z,.004);roundPart(g,w*.65,.009,d*.62,M.chipTop,x,.047,z,.004)}
-function ic(g,x,z,w,d){roundPart(g,w,.07,d,M.black,x,.018,z,.025);roundPart(g,w*.86,.015,d*.84,M.chipTop,x,.065,z,.018);for(let i=0;i<Math.floor(w/.07);i++){const xx=x-w*.4+i*.07;roundPart(g,.018,.022,.035,M.solder,xx,.035,z-d*.48,.004);roundPart(g,.018,.022,.035,M.solder,xx,.035,z+d*.48,.004)}}
-function hole(g,x,z){cyl(g,.09,.014,M.gold,x,.018,z,32);cyl(g,.052,.018,M.black,x,.03,z,32);cyl(g,.026,.02,M.solder,x,.042,z,20)}
-function usb(g,x,z){roundPart(g,.31,.11,.14,M.grey,x,.055,z,.025);roundPart(g,.23,.05,.09,M.black,x,.11,z,.02);roundPart(g,.18,.012,.06,M.solder,x,.14,z,.01)}
-function trace(g,pts,color=0xb08a4d,r=.006){const curve=new THREE.CatmullRomCurve3(pts.map(p=>new THREE.Vector3(...p)));add(g,new THREE.TubeGeometry(curve,24,r,5,false),new THREE.MeshStandardMaterial({color,metalness:.7,roughness:.3}))}
-function makeFC(){const g=new THREE.Group();plate(g,1.92,1.72,.065,M.pcb,.18);for(const x of [-.79,.79])for(const z of [-.68,.68])hole(g,x,z);
-for(let i=0;i<8;i++){const x=-.68+i*.195;roundPart(g,.105,.014,.055,M.gold,x,.075,-.76,.006);roundPart(g,.105,.014,.055,M.gold,x,.075,.76,.006)}
-for(let i=0;i<5;i++){const z=-.43+i*.215;roundPart(g,.055,.014,.11,M.gold,.87,.075,z,.006);roundPart(g,.055,.014,.11,M.gold,-.87,.075,z,.006)}
-ic(g,-.05,-.03,.49,.48);ic(g,.49,-.13,.27,.25);ic(g,-.48,.37,.31,.23);ic(g,.48,.43,.24,.19);
-for(let i=0;i<28;i++)smd(g,-.48+(i%7)*.14,-.43+Math.floor(i/7)*.14,.065,.05,.025);
-usb(g,.68,.12);roundPart(g,.24,.09,.13,M.black,-.7,.05,-.48,.015);roundPart(g,.23,.04,.2,M.blue,-.56,.075,.47,.02);
-for(let i=0;i<3;i++){cyl(g,.035,.025,[M.red,M.blue,M.green][i],.83,.08,-.42+i*.15,16)}
-for(let i=0;i<6;i++)trace(g,[[-.75,.073,-.58+i*.12],[-.53,.074,-.58+i*.12],[-.38,.074,-.38+i*.08],[-.27,.074,-.28+i*.08]]);
-for(let i=0;i<5;i++)trace(g,[[.28,.074,.34-i*.13],[.58,.074,.34-i*.13],[.76,.074,.2-i*.13]],0xb28b53);
-silk(g,'SPEEDYBEE',-.12,.078,.58,.72);silk(g,'F405 V3',.42,.078,-.58,.42);silk(g,'BOOT',-.72,.078,-.22,.2);return g}
-function makeESC(){const g=new THREE.Group();plate(g,1.82,1.62,.06,M.pcb,.16);for(const x of [-.75,.75])for(const z of [-.65,.65])hole(g,x,z);for(let i=0;i<4;i++){const x=(i%2?1:-1)*.39,z=(i<2?-.35:.35);ic(g,x,z,.38,.3);for(let j=0;j<4;j++)smd(g,x-.18+j*.12,z-.2,.07,.06,.025)}for(let i=0;i<12;i++){roundPart(g,.105,.016,.06,M.gold,-.68+i*.123,.067,-.72,.005);roundPart(g,.105,.016,.06,M.gold,-.68+i*.123,.067,.72,.005)}for(let i=0;i<8;i++)smd(g,-.55+(i%4)*.35,-.1+Math.floor(i/4)*.22,.1,.08,.03);roundPart(g,.16,.12,.42,M.black,-.78,.05,0,.02);silk(g,'BLS 50A 4-IN-1',0,.072,.53,.9);return g}
-const pinMeshes=[];const stack=new THREE.Group();stack.position.set(0,1.42,0);scene.add(stack);const esc=makeESC();esc.position.y=-.25;stack.add(esc);
-for(const x of [-.79,.79])for(const z of [-.68,.68]){cyl(stack,.065,.29,M.gold,x,-.07,z,24);cyl(stack,.082,.04,M.black,x,.08,z,24);cyl(stack,.082,.04,M.black,x,-.22,z,24)}
-const fc=makeFC();fc.position.y=.12;stack.add(fc);
-const fcPinNames=[['5V','power'],['GND','ground'],['CAM','video'],['R2','uart'],['T2','uart'],['9V','power'],['VTX','video'],['T1','uart'],['BZ+','signal'],['BZ-','ground']];
-fcPinNames.forEach((c,i)=>{const p=add(stack,new THREE.SphereGeometry(.052,16,12),c[1]==='power'?M.red:c[1]==='ground'?M.solder:c[1]==='uart'?M.blue:c[1]==='video'?M.yellow:M.gold,-.78+(i%5)*.39,.25,i<5?-.79:.79);p.userData={owner:'FC',pin:c[0],type:c[1]};pinMeshes.push(p)});
-function makeCamera(){const g=new THREE.Group();roundPart(g,.78,.42,.56,M.plastic,0,0,0,.07);roundPart(g,.63,.18,.5,M.black,0,.13,-.03,.04);cyl(g,.235,.24,M.grey,0,.08,.25,48);cyl(g,.205,.07,M.black,0,.1,.39,48);cyl(g,.17,.025,M.lens,0,.1,.44,48);cyl(g,.115,.012,M.blue,0,.1,.457,48);cyl(g,.068,.009,M.lens,0,.1,.466,32);for(const x of [-.31,.31]){cyl(g,.055,.52,M.black,x,0,-.02,20);cyl(g,.065,.07,M.gold,x,.22,-.02,20)}for(let i=0;i<5;i++)smd(g,-.22+i*.11,.05,.04,.05,.025);return g}
-function makeELRS(){const g=new THREE.Group();const s=new THREE.Shape();s.moveTo(-.55,-.2);s.lineTo(.4,-.2);s.lineTo(.55,0);s.lineTo(.4,.2);s.lineTo(-.55,.2);s.closePath();const geo=new THREE.ExtrudeGeometry(s,{depth:.045,bevelEnabled:false});geo.rotateX(-Math.PI/2);add(g,geo,M.redPcb);ic(g,-.1,.02,.22,.18);ic(g,.2,-.04,.12,.1);for(let i=0;i<7;i++)smd(g,-.42+i*.13,.13,.06,.045,.02);for(let i=0;i<4;i++)roundPart(g,.13,.015,.07,[M.gold,M.solder,M.red,M.solder][i],-.25+i*.16,.06,-.17,.005);const coax=cyl(g,.018,.8,M.black,.48,.02,.25,12);coax.rotation.x=Math.PI/2;const ant=cyl(g,.022,1.05,M.white,.48,.02,.85,12);ant.rotation.x=Math.PI/2;silk(g,'ELRS 2.4G',0,.06,.12,.48);return g}
-function makeVTX(){const g=new THREE.Group();plate(g,.82,.72,.05,M.redPcb,.12);for(const x of [-.31,.31])for(const z of [-.26,.26])hole(g,x,z);ic(g,0,0,.28,.27);for(let i=0;i<10;i++)smd(g,-.28+(i%5)*.14,-.2+Math.floor(i/5)*.4,.06,.055,.025);roundPart(g,.16,.12,.28,M.black,-.34,.05,0,.02);cyl(g,.1,.14,M.gold,0,.08,.35,32);cyl(g,.065,.18,M.black,0,.18,.35,24);silk(g,'VTX',0,.06,-.1,.35);return g}
-function makeBuzzer(){const g=new THREE.Group();cyl(g,.21,.12,M.black,0,0,0,40);cyl(g,.16,.025,M.grey,0,.07,0,40);cyl(g,.11,.02,M.black,0,.09,0,40);return g}
-function device(name,x,z,model,contacts){const group=new THREE.Group();group.position.set(x,1.36,z);scene.add(group);model.position.y=.08;group.add(model);label(name,x,2.1,z,.1);contacts.forEach((c,i)=>{const p=add(group,new THREE.SphereGeometry(.052,16,12),c.type==='power'?M.red:c.type==='ground'?M.solder:c.type==='uart'?M.blue:c.type==='video'?M.yellow:M.gold,-.24+i*.16,.18,-.34);p.userData={owner:name,pin:c.pin,type:c.type};pinMeshes.push(p)})}
-device('FPV CAMERA',-3,-.65,makeCamera(),[{pin:'5V',type:'power'},{pin:'GND',type:'ground'},{pin:'VIDEO',type:'video'}]);
-device('ELRS RECEIVER',3,-.65,makeELRS(),[{pin:'5V',type:'power'},{pin:'GND',type:'ground'},{pin:'TX',type:'uart'},{pin:'RX',type:'uart'}]);
-device('ANALOG VTX',3,2,makeVTX(),[{pin:'9V',type:'power'},{pin:'GND',type:'ground'},{pin:'VIDEO IN',type:'video'},{pin:'SA',type:'uart'}]);
-device('BUZZER',-3,2,makeBuzzer(),[{pin:'BZ+',type:'signal'},{pin:'BZ-',type:'ground'}]);
-label('SPEEDYBEE F405 V3  /  BLS 50A 4-IN-1',0,2.38,0,.13,'#6be8d0');
-const wireGroup=new THREE.Group();scene.add(wireGroup);let selected=null,taskIndex=0;const connected=new Set();
-const tasks=[
-{title:'Задание 01 · ELRS',text:'TX приёмника → RX2 контроллера; RX приёмника → TX2. Затем подключи 5V и GND.',pairs:[['ELRS RECEIVER:TX','FC:R2','uart'],['ELRS RECEIVER:RX','FC:T2','uart'],['ELRS RECEIVER:5V','FC:5V','power'],['ELRS RECEIVER:GND','FC:GND','ground']]},
-{title:'Задание 02 · FPV-камера',text:'Подключи питание камеры, землю и видеосигнал на CAM контроллера.',pairs:[['FPV CAMERA:5V','FC:5V','power'],['FPV CAMERA:GND','FC:GND','ground'],['FPV CAMERA:VIDEO','FC:CAM','video']]},
-{title:'Задание 03 · Аналоговый VTX',text:'Подключи питание 9V, GND, видеовход VTX и SmartAudio на T1.',pairs:[['ANALOG VTX:9V','FC:9V','power'],['ANALOG VTX:GND','FC:GND','ground'],['ANALOG VTX:VIDEO IN','FC:VTX','video'],['ANALOG VTX:SA','FC:T1','uart']]},
-{title:'Задание 04 · Зуммер',text:'Подключи плюсовой и минусовой контакты зуммера к BZ+ и BZ-.',pairs:[['BUZZER:BZ+','FC:BZ+','signal'],['BUZZER:BZ-','FC:BZ-','ground']]}];
-function byKey(k){const [owner,pin]=k.split(':');return pinMeshes.find(p=>p.userData.owner===owner&&p.userData.pin===pin)}
-function world(o){const v=new THREE.Vector3();o.getWorldPosition(v);return v.toArray()}
-function toast(s){$('toast').textContent=s;$('toast').classList.add('show');setTimeout(()=>$('toast').classList.remove('show'),1500)}
-function update(){const t=tasks[taskIndex];$('guideTitle').textContent=t.title;$('guideText').textContent=t.text;$('progress').textContent=connected.size+' / '+t.pairs.length+' соединений'}
-function draw(a,b,type){const colors={power:0xe74646,ground:0x9ca9ad,video:0xf0c84b,uart:0x4ca9ff,signal:0xd9a83b};const A=new THREE.Vector3(...a),B=new THREE.Vector3(...b),h=Math.max(a[1],b[1])+.35;const curve=new THREE.CatmullRomCurve3([A,new THREE.Vector3(a[0],h,a[2]),new THREE.Vector3(b[0],h,b[2]),B]);add(wireGroup,new THREE.TubeGeometry(curve,32,.02,8,false),new THREE.MeshStandardMaterial({color:colors[type],metalness:.2,roughness:.35}))}
-function pick(p){const k=p.userData.owner+':'+p.userData.pin;if(!selected){selected=k;toast('Выбран '+k+' — выбери второй контакт');return}if(selected===k){selected=null;return}const t=tasks[taskIndex],pair=t.pairs.find(q=>(q[0]===selected&&q[1]===k)||(q[1]===selected&&q[0]===k));if(pair){const id=pair[0]+'>'+pair[1];if(!connected.has(id)){draw(world(byKey(pair[0])),world(byKey(pair[1])),pair[2]);connected.add(id);toast('Соединение верное')}}else toast('Неверная пара контактов — сверься со схемой');selected=null;update();if(t.pairs.every(q=>connected.has(q[0]+'>'+q[1]))){toast('Задание выполнено!');setTimeout(()=>{if(taskIndex<tasks.length-1){taskIndex++;connected.clear();wireGroup.clear();update()}else{$('guideTitle').textContent='Лабораторная работа завершена';$('guideText').textContent='Перед реальным монтажом обязательно сверь распиновку с документацией точной ревизии.'}},900)}}
-const ray=new THREE.Raycaster(),mouse=new THREE.Vector2();renderer.domElement.addEventListener('pointerdown',e=>{const r=renderer.domElement.getBoundingClientRect();mouse.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(mouse,camera);const hit=ray.intersectObjects(pinMeshes,false)[0];if(hit)pick(hit.object)});
-$('reset').addEventListener('click',()=>{wireGroup.clear();connected.clear();selected=null;update()});
-const floor=add(scene,new THREE.PlaneGeometry(30,30),mat('#252e31',.2,.82),0,-.13,0);floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;add(scene,new THREE.BoxGeometry(9,.2,5.5),M.black,0,1.13,0);
-label('ИНЖЕНЕРНЫЙ ОТЛАДОЧНЫЙ СТЕНД',0,2.7,-2.35,.12,'#66e4d1');
-function resize(){const w=innerWidth,h=innerHeight;camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h)}addEventListener('resize',resize);resize();update();function animate(){requestAnimationFrame(animate);controls.update();renderer.render(scene,camera)}animate();
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+
+// Координаты в пикселях фото платы (10,16 px = 1 мм), верхняя сторона
+const P=(x,y)=>[(x-602)/100,(y-340)/100];
+const row=(y,list)=>list.map(([n,x])=>({n,x,y}));
+const PADS=[
+ ...row(176,[['5V',505],['G',525],['CAM',547],['CC',568],['RS',590],['3V3',611],['G',633],['4V5',655],['R2',677],['T2',698]]),
+ ...row(215,[['R3',505],['T3',525],['G',547],['M5',568],['M6',590],['M7',612],['M8',634],['TEL',655],['S9',677],['SBUS',698]]),
+ ...row(515,[['SDA',487],['SCL',511],['5V',537],['G',558],['LED',580],['5V',602],['BAT',623],['G',646],['5V',667],['BZ+',689],['BZ-',711]]),
+ ...row(553,[['4V5',504],['G',525],['T6',547],['R6',569],['9V',591],['G',612],['VTX',634],['T1',657],['R1',678],['BAT',700]])];
+// [назначение, напряжение, тип сигнала, UART, что подключают]
+const uart=(n,dir,use)=>[dir==='T'?'Передача данных из FC':'Приём данных в FC','логика 3,3 В','цифровой UART','UART'+n,use];
+const pwr=(v,use)=>['Выход питания',v,'питание','—',use];
+const INFO={
+ G:['Общий минус','0 В','земля (GND)','—','GND любого устройства'],
+ '5V':pwr('5 В','камера, VTX, светодиоды (проверь паспорт устройства)'),
+ '4V5':pwr('около 4,5 В, есть и от USB','приёмник, GPS'),
+ '3V3':pwr('3,3 В, до 500 мА','только приёмники с питанием 3,3 В'),
+ '9V':pwr('9 В','видеосистема, рассчитанная на 9 В'),
+ BAT:['Напряжение аккумулятора','3–6S, до 25,2 В','силовое питание','—','только устройства, выдерживающие напряжение батареи. Приёмник сгорит'],
+ CAM:['Вход видео с камеры','аналоговый сигнал','видео','—','Video камеры'],
+ VTX:['Выход видео с OSD на передатчик','аналоговый сигнал','видео','—','Video (VIDEO / VIO) передатчика'],
+ CC:['Управление меню камеры','логика','управление','—','провод Menu / OSD камеры'],
+ RS:['Вход уровня сигнала RSSI','аналоговый','сигнал','—','выход RSSI приёмника, если он есть'],
+ T1:uart(1,'T','IRC / SmartAudio аналогового VTX'),R1:uart(1,'R','TX цифровой видеосистемы'),
+ T2:uart(2,'T','RX приёмника ELRS'),R2:uart(2,'R','TX приёмника ELRS'),
+ T3:uart(3,'T','свободный порт'),R3:uart(3,'R','свободный порт'),
+ T6:uart(6,'T','RX модуля GPS'),R6:uart(6,'R','TX модуля GPS'),
+ SBUS:['Вход SBUS с инвертором (это RX2)','логика','цифровой, инвертированный','UART2','приёмник SBUS. ELRS сюда не подключают'],
+ TEL:['Телеметрия регулятора','логика 3,3 В','цифровой UART','UART5 (R5)','TEL регулятора'],
+ S9:['Дополнительный выход','логика','ШИМ','—','сервопривод'],
+ LED:['Управление адресной лентой','логика','цифровой','—','DIN светодиодной ленты'],
+ SDA:['Данные шины I2C','логика 3,3 В','I2C','—','SDA компаса'],SCL:['Такт шины I2C','логика 3,3 В','I2C','—','SCL компаса'],
+ 'BZ+':['Плюс зуммера','5 В','питание зуммера','—','«+» зуммера'],'BZ-':['Минус зуммера (управляется FC)','коммутируется','управление','—','«−» зуммера'],
+};
+for(let i=5;i<9;i++)INFO['M'+i]=['Сигнал мотора '+i,'логика 3,3 В','управление мотором','—','для восьмимоторных аппаратов'];
+const DEV={
+ 'ELRS':[['T2','R2','4V5','G'],'RX приёмника → T2<br>TX приёмника → R2<br>5V → 4V5, G → G<br><b>TX всегда соединяется с RX.</b>'],
+ 'Камера':[['CAM','CC','5V','G'],'Video → CAM, Menu → CC, GND → G, питание → 5V.<br><b>Проверь напряжение своей модели Foxeer по паспорту.</b>'],
+ 'VTX':[['VTX','T1','5V','G'],'VID → VTX, RX (управление) → T1, 5V → 5V, GND → G.<br><b>Для вашей красной платы нужна её инструкция: на вашей картинке она подключена к другому FC через T3.</b>'],
+ 'Зуммер':[['BZ+','BZ-'],'«+» → BZ+, «−» → BZ−.'],
+ 'ESC':[[],'Регулятор подключается 8-жильным шлейфом снизу платы: GND, BAT, M1, M2, M3, M4, CUR, TEL. Моторы паяются к регулятору, по три провода на мотор. <b>Перед включением сверь порядок жил с обеими платами.</b>'],
+};
+const COLOR=n=>n==='G'?'#111':/V|BAT|BZ\+/.test(n)&&n!=='VTX'?'#e5352b':n==='CAM'||n==='VTX'?'#ffd21f':'#2f8cff';
+
+const canvas=document.getElementById('c'),card=document.getElementById('card'),tabs=document.getElementById('tabs');
+const renderer=new THREE.WebGLRenderer({canvas,antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.shadowMap.enabled=true;
+const scene=new THREE.Scene();scene.background=new THREE.Color('#0d1114');
+const camera=new THREE.PerspectiveCamera(40,1,.1,100);
+const controls=new OrbitControls(camera,canvas);controls.enableDamping=true;controls.minDistance=2;controls.maxDistance=16;controls.maxPolarAngle=1.35;
+const pm=new THREE.PMREMGenerator(renderer);scene.environment=pm.fromScene(new RoomEnvironment(),.04).texture;
+const sun=new THREE.DirectionalLight(0xffffff,1.6);sun.position.set(-4,8,3);sun.castShadow=true;scene.add(sun);
+const std=(color,metalness=.2,roughness=.5,o={})=>new THREE.MeshStandardMaterial({color,metalness,roughness,...o});
+function mesh(geo,mat,x,y,z){const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);m.castShadow=m.receiveShadow=true;scene.add(m);return m;}
+mesh(new THREE.BoxGeometry(14,.3,10),std('#50585e',.85,.42),0,-.55,0);
+
+// контур платы и отверстия
+const HOLES=[[447,183],[757,183],[447,497],[757,497]];
+const OUT=[[400,160],[425,137],[478,137],[492,160],[712,160],[726,137],[778,137],[802,160],[802,212],[782,232],[782,445],[802,468],[802,560],[778,590],[726,590],[712,570],[492,570],[478,590],[425,590],[400,560],[400,468],[412,445],[412,232],[400,212]];
+const v=([x,y])=>{const [a,b]=P(x,y);return new THREE.Vector2(a,-b);};
+const shape=new THREE.Shape(OUT.map(v));
+for(const h of HOLES){const c=v(h),path=new THREE.Path();path.absarc(c.x,c.y,.22,0,Math.PI*2,true);shape.holes.push(path);}
+const board=new THREE.ExtrudeGeometry(shape,{depth:.16,bevelEnabled:false});board.rotateX(-Math.PI/2);
+mesh(board,std('#101614',.2,.55),0,-.16,0);
+
+function label(text,x,y,w,h,size=13,color='#e9efef'){ // надпись поверх платы
+ const c=document.createElement('canvas'),k=4;c.width=w*k;c.height=h*k;const g=c.getContext('2d');g.fillStyle=color;g.font=`bold ${size*k}px sans-serif`;g.textAlign='center';g.textBaseline='middle';g.fillText(text,c.width/2,c.height/2);
+ const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;const [a,b]=P(x,y);
+ const m=new THREE.Mesh(new THREE.PlaneGeometry(w/100,h/100),new THREE.MeshBasicMaterial({map:t,transparent:true,depthWrite:false}));m.rotation.x=-Math.PI/2;m.position.set(a,.004,b);scene.add(m);return m;}
+const chip=(x,y,w,d,h,mat=std('#1a1c1f',.3,.45))=>{const [a,b]=P(x,y);return mesh(new THREE.BoxGeometry(w/100,h,d/100),mat,a,h/2,b);};
+const metal=std('#c9cdd1',.95,.25),gold=std('#d9ad4a',.95,.3);
+chip(618,330,122,122,.14);for(let i=0;i<16;i++){const o=-52+i*7;for(const s of [-66,66]){chip(618+o,330+s,3,10,.03,metal);chip(618+s,330+o,10,3,.03,metal);}}
+const top=label('STM32F405',618,330,110,30,15,'#aab');top.position.y=.142;
+chip(487,302,58,58,.09,std('#1d2f7a',.3,.4));chip(537,300,18,42,.09,metal);
+chip(500,420,105,66,.12);chip(620,435,34,30,.08);
+chip(760,310,85,105,.32,metal);chip(805,310,8,80,.16,std('#08090a'));
+chip(417,443,32,50,.14,metal);chip(418,242,24,55,.12,std('#c4302b'));
+[['#ff3428',396],['#2858ff',424],['#2ad04a',452]].forEach(([c,y])=>chip(785,y,12,20,.05,std(c,0,.3,{emissive:c,emissiveIntensity:.7})));
+[315,342,368,395].forEach(y=>chip(422,y,14,16,.04,std('#f4f1d0')));
+for(let i=0;i<60;i++)chip(448+(i*47)%300,245+(i%3)*9+(i>29?218:0),9,5,.035,i%3?std('#7a5b3a'):std('#222'));
+label('SpeedyBee',600,472,150,30,20);label('F405 V3',690,398,90,24,16);label('▲',720,440,40,40,30);
+for(const h of HOLES){const [a,b]=P(...h),r=mesh(new THREE.TorusGeometry(.26,.04,10,32),gold,a,0,b);r.rotation.x=Math.PI/2;}
+
+const hit=[];
+for(const pad of PADS){const [a,b]=P(pad.x,pad.y),m=mesh(new THREE.BoxGeometry(.14,.03,.24),gold.clone(),a,.015,b);m.userData=pad;hit.push(m);
+ const below=pad.y===176||pad.y===515?-19:19;label(pad.n,pad.x,pad.y+below,26,14,pad.n.length>3?8:10);}
+
+function paint(list,picked){for(const m of hit){const on=list?list.includes(m.userData.n):m===picked;m.material.color.set(on?COLOR(m.userData.n):'#d9ad4a');m.material.emissive.set(on?COLOR(m.userData.n):'#000');m.scale.y=on?3:1;}}
+function show(m){const n=m.userData.n,[what,volt,type,port,to]=INFO[n];paint(null,m);mark();
+ card.innerHTML=`<h2>${n}</h2><p><b>Назначение:</b> ${what}</p><p><b>Напряжение:</b> ${volt}</p><p><b>Сигнал:</b> ${type}</p><p><b>UART:</b> ${port}</p><p><b>Подключают:</b> ${to}</p>`;}
+const mark=b=>[...tabs.children].forEach(x=>x.classList.toggle('on',x===b));
+for(const [name,[list,text]] of Object.entries(DEV)){const b=document.createElement('button');b.textContent=name;tabs.append(b,' ');
+ b.onclick=()=>{mark(b);paint(list);card.innerHTML=`<h2>${name}</h2><p>${text}</p>`;};}
+
+const ray=new THREE.Raycaster(),ptr=new THREE.Vector2();let start;
+canvas.addEventListener('pointerdown',e=>start=[e.clientX,e.clientY]);
+canvas.addEventListener('pointerup',e=>{if(!start||Math.hypot(e.clientX-start[0],e.clientY-start[1])>8)return;
+ ptr.set(e.clientX/innerWidth*2-1,1-e.clientY/innerHeight*2);ray.setFromCamera(ptr,camera);
+ // ближайшая площадка в плоскости платы: удобно попадать пальцем
+ const p=ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0,1,0),-.02),new THREE.Vector3());if(!p)return;
+ const best=hit.map(m=>[Math.hypot(m.position.x-p.x,(m.position.z-p.z)*.6),m]).sort((a,b)=>a[0]-b[0])[0];if(best[0]<.17)show(best[1]);});
+function resize(){renderer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();}
+addEventListener('resize',resize);resize();
+const d=camera.aspect<1?14:8;camera.position.set(0,d*.9,d*.43);controls.update();
+renderer.setAnimationLoop(()=>{controls.update();renderer.render(scene,camera);});

@@ -1,10 +1,13 @@
-<!doctype html>
-<html lang="ru"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#081116"><title>МИР ДРОНОВ — Инженерная лаборатория</title><link rel="stylesheet" href="./src/lab.css"></head>
-<body><div id="lab">
-<header><a href="./" class="back">← В АНГАР</a><div class="brand"><b>МИР ДРОНОВ</b><small>ЛАБОРАТОРИЯ 02 · ЭЛЕКТРОНИКА И СХЕМОТЕХНИКА</small></div><div class="mode">ИНЖЕНЕРНЫЙ СТЕНД</div></header>
-<div id="viewport"></div>
-<section class="intro"><span>ПРАКТИКУМ 01</span><h1>Подключи электронику FPV</h1><p>Выбери контакт на устройстве, затем контакт на полётном контроллере. Соедини компоненты по схеме.</p></section>
-<aside class="guide"><b id="guideTitle">Задание: подключить ELRS</b><p id="guideText">Соедини TX приёмника с RX2 контроллера, RX приёмника с TX2, затем питание 5V и GND.</p><div id="progress">0 / 4 соединений</div><button id="reset">Сбросить провода</button></aside>
-<div class="legend"><span><i class="red"></i> Питание +</span><span><i class="black"></i> GND</span><span><i class="yellow"></i> Сигнал</span><span><i class="blue"></i> UART / данные</span></div>
-<div class="hint">ПОВОРАЧИВАЙ СТЕНД МЫШЬЮ ИЛИ ПАЛЬЦЕМ · НАЖМИ НА КОНТАКТ, ЧТОБЫ ВЫБРАТЬ ЕГО</div>
-<div id="toast"></div></div><script type="module" src="./src/lab.js"></script></body></html>
+<!doctype html><html lang="ru"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>МИР ДРОНОВ — Инженерный стенд</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#0d1114;color:#e8eef0;font:14px/1.45 system-ui,sans-serif}
+#c{position:fixed;inset:0;touch-action:none}
+header{position:fixed;top:0;left:0;right:0;padding:10px;display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+button,a{background:#1b252a;color:#e8eef0;border:1px solid #3a4a52;border-radius:8px;padding:7px 11px;font:inherit;text-decoration:none;cursor:pointer}
+button.on{border-color:#4fd6c0}
+#card{position:fixed;left:10px;bottom:10px;width:min(380px,calc(100% - 20px));max-height:42%;overflow:auto;box-sizing:border-box;background:#141c20ee;border:1px solid #3a4a52;border-radius:12px;padding:12px}
+h2{margin:0 0 6px;font-size:18px}p{margin:4px 0}
+</style></head><body><canvas id="c"></canvas>
+<header><a href="./">← Ангар</a><span id="tabs"></span></header>
+<div id="card"><h2>SpeedyBee F405 V3</h2><p>Нажми на золотую площадку, чтобы узнать о ней. Кнопки сверху показывают, куда подключать устройство.</p></div>
+<script type="module" src="/src/lab.js"></script></body></html>
