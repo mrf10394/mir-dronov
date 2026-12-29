@@ -126,6 +126,33 @@ for(const s of [-1,1])wire([[s*.1,.1,EZ+1.95],[s*.38,.04,EZ+1.62]],'#b8bcc0',.02
 
 for(const pad of PADS){const [a,b]=P(pad.x,pad.y),m=mesh(new THREE.BoxGeometry(.14,.03,.24),gold.clone(),a,.015,b);m.userData={id:'fc.'+pad.n+pad.x,n:pad.n};hit.push(m);
  const below=pad.y===176||pad.y===515?-19:19;label(pad.n,pad.x,pad.y+below,26,17,pad.n.length>3?9:12);}
+
+// Четыре трёхконтактные LED-группы по углам FC: G / 5V / DIN.
+// Координаты размещены внутри контура платы, рядом с четырьмя монтажными зонами.
+const LED_CORNERS=[
+ {id:'LED_TL',name:'LED · верхний левый угол',x:478,y:235},
+ {id:'LED_TR',name:'LED · верхний правый угол',x:724,y:235},
+ {id:'LED_BL',name:'LED · нижний левый угол',x:478,y:470},
+ {id:'LED_BR',name:'LED · нижний правый угол',x:724,y:470}
+];
+const ledGold=std('#d9ad4a',.95,.28),ledCopper=std('#b77a39',.82,.32);
+for(const corner of LED_CORNERS){
+ const names=['G','5V','DIN'];
+ const offsets=[-15,0,15];
+ names.forEach((name,i)=>{
+  const px=corner.x+offsets[i],py=corner.y;
+  const [a,b]=P(px,py);
+  const pad=mesh(new THREE.BoxGeometry(.105,.035,.16),ledGold,a,.025,b);
+  pad.userData={id:'fc.'+corner.id+'_'+name,n:corner.id+'_'+name,display:name,kind:'addressable-led'};
+  hit.push(pad);
+  // Контактное отверстие и медное кольцо — визуально отделяем три площадки.
+  const ring=mesh(new THREE.TorusGeometry(.045,.009,6,16),ledCopper,a,.046,b);
+  ring.rotation.x=Math.PI/2;
+  label(name,px,py+(py<340?-17:17),22,15,10);
+ });
+ const [lx,lz]=P(corner.x,corner.y);
+ label('LED',corner.x,corner.y+(corner.y<340?-34:34),40,16,9,'#66e4d1');
+}
 // ---------- соединения ----------
 // [контакт устройства, контакт FC или ESC]
 const TASKS={
