@@ -5,6 +5,6 @@ export default defineConfig({
   build: {
     target: 'es2020',
     sourcemap: false,
-    rollupOptions: { input: { main: 'index.html', lab: 'lab.html' } }
+    rollupOptions: { input: { main: 'index.html', lab: 'lab.html', whoop: 'whoop.html' } }
   }
 });
